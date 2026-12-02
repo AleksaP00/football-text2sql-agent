@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
+from psycopg import sql
 from sqlalchemy import Connection, Date, Float, Integer, Text, create_engine, text
 from sqlalchemy.types import TypeEngine
 
@@ -19,7 +20,9 @@ from text2sql.config import get_settings
 ROOT = Path(__file__).resolve().parents[1]
 SQLITE_PATH = ROOT / "data" / "raw" / "database.sqlite"
 SQL_DIR = ROOT / "sql"
-SQL_FILES = ("01_views.sql",)
+# Order matters: the role file grants access to views, so the views must exist first
+SQL_FILES = ("01_views.sql", "02_readonly_role.sql")
+AGENT_ROLE = "agent_ro"
 EXPECTED_MATCHES = 25_979
 
 logger = logging.getLogger("load_data")
@@ -141,12 +144,27 @@ def run_sql_file(target: Connection, path: Path) -> None:
     logger.info("Executed %s", path.name)
 
 
+def set_agent_password(target: Connection, password: str) -> None:
+    """Set the agent role password, so that it never has to be written in a SQL file."""
+    query = text("SELECT 1 FROM pg_roles WHERE rolname = :name")
+    if target.execute(query, {"name": AGENT_ROLE}).first() is None:
+        raise RuntimeError(f"Role {AGENT_ROLE} does not exist: complete sql/02_readonly_role.sql")
+    # ALTER ROLE does not accept bound parameters; psycopg quotes the value safely
+    statement = sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+        sql.Identifier(AGENT_ROLE), sql.Literal(password)
+    )
+    with target.connection.cursor() as cursor:
+        cursor.execute(statement)
+    logger.info("Password set for %s", AGENT_ROLE)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if not SQLITE_PATH.is_file():
         raise SystemExit(f"SQLite file not found: {SQLITE_PATH}")
 
-    engine = create_engine(get_settings().admin_database_url.get_secret_value())
+    settings = get_settings()
+    engine = create_engine(settings.admin_database_url.get_secret_value())
     read_only_uri = f"{SQLITE_PATH.as_uri()}?mode=ro"
     # engine.begin() is one transaction: either everything is loaded or nothing changes
     with closing(sqlite3.connect(read_only_uri, uri=True)) as source, engine.begin() as target:
@@ -154,6 +172,7 @@ def main() -> None:
         check_match_count(target)
         for name in SQL_FILES:
             run_sql_file(target, SQL_DIR / name)
+        set_agent_password(target, settings.agent_db_password.get_secret_value())
     engine.dispose()
     logger.info("Done")
 

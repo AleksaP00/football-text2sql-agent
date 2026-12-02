@@ -1,4 +1,4 @@
-.PHONY: up down load test lint fmt
+.PHONY: up down load test test-integration lint fmt
 
 up:
 	docker compose up -d --wait
@@ -11,6 +11,10 @@ load:
 
 test:
 	uv run pytest -m unit
+
+# Needs a running and loaded database
+test-integration:
+	uv run pytest -m integration
 
 lint:
 	uv run ruff check .
