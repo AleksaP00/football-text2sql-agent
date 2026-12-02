@@ -52,7 +52,12 @@ select = ["E", "F", "I", "B", "UP", "T20", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]  # lets tests import the scripts
 markers = [
     "unit: fast tests with no database and no API key",
     "integration: tests that need the real Postgres from docker compose",
 ]
+
+[tool.pyright]
+# Same import path as pytest, so the editor can resolve imports from scripts/
+extraPaths = ["scripts"]
