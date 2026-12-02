@@ -18,6 +18,8 @@ from text2sql.config import get_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 SQLITE_PATH = ROOT / "data" / "raw" / "database.sqlite"
+SQL_DIR = ROOT / "sql"
+SQL_FILES = ("01_views.sql",)
 EXPECTED_MATCHES = 25_979
 
 logger = logging.getLogger("load_data")
@@ -132,6 +134,13 @@ def check_match_count(target: Connection) -> None:
         raise RuntimeError(f"Expected {EXPECTED_MATCHES} matches, got {count}")
 
 
+def run_sql_file(target: Connection, path: Path) -> None:
+    """Execute every statement in a SQL file."""
+    # no_parameters sends the file as is, so several statements and "%" signs are allowed
+    target.execution_options(no_parameters=True).exec_driver_sql(path.read_text(encoding="utf-8"))
+    logger.info("Executed %s", path.name)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if not SQLITE_PATH.is_file():
@@ -143,6 +152,8 @@ def main() -> None:
     with closing(sqlite3.connect(read_only_uri, uri=True)) as source, engine.begin() as target:
         load_tables(source, target)
         check_match_count(target)
+        for name in SQL_FILES:
+            run_sql_file(target, SQL_DIR / name)
     engine.dispose()
     logger.info("Done")
 
