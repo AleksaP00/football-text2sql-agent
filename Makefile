@@ -1,4 +1,4 @@
-.PHONY: up down load test test-integration lint fmt
+.PHONY: up down load ask test test-integration lint fmt
 
 up:
 	docker compose up -d --wait
@@ -8,6 +8,10 @@ down:
 
 load:
 	uv run python scripts/load_data.py
+
+# make ask Q="How many matches are there?"
+ask:
+	uv run python scripts/ask.py "$(Q)"
 
 test:
 	uv run pytest -m unit
