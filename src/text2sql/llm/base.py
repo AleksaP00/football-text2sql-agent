@@ -7,6 +7,10 @@ from typing import Any, Literal, Protocol
 Role = Literal["system", "user", "assistant", "tool"]
 
 
+class LLMError(Exception):
+    """The provider could not return a usable reply."""
+
+
 @dataclass(frozen=True)
 class ToolCall:
     """A request from the model to run one of our tools."""
