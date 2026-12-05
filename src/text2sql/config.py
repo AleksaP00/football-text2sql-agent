@@ -32,4 +32,5 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Return the settings, reading the environment only on the first call."""
-    return Settings()
+    # The required fields come from the environment, which the type checker cannot see
+    return Settings()  # pyright: ignore[reportCallIssue]

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Sequence
 
 import pytest
@@ -104,6 +105,23 @@ def test_guard_rejection_goes_back_to_model() -> None:
     assert db.executed == []
     assert "Only SELECT queries are allowed" in llm.conversations[1][-1].content
     assert result.sql is None
+
+
+def test_logs_each_step_with_named_fields(caplog: pytest.LogCaptureFixture) -> None:
+    llm = FakeLLM(asks_for("DROP TABLE v_matches"), asks_for(COUNT_SQL, "2"), says("done"))
+    caplog.set_level(logging.INFO)
+
+    run_agent("How many?", llm, FakeDatabase({COUNT_SQL: COUNT_RESULT}), "rules")
+
+    events = [vars(record) for record in caplog.records]
+    assert events[0]["question"] == "How many?"
+    assert [(e["step"], e["guard"]) for e in events if "guard" in e] == [
+        (1, "rejected"),
+        (2, "accepted"),
+    ]
+    assert [e["sql"] for e in events if "sql" in e] == ["DROP TABLE v_matches", COUNT_SQL]
+    assert (events[-1]["steps"], events[-1]["input_tokens"]) == (3, 40)
+    assert "latency_ms" in events[-1]
 
 
 def test_unknown_tool_is_reported_to_model() -> None:

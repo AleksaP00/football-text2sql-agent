@@ -45,7 +45,7 @@ def run_agent(
     return a message that no answer was found.
     """
     started = time.perf_counter()
-    logger.info("Question: %s", question)
+    logger.info("Question: %s", question, extra={"question": question})
     messages = [
         Message(role="system", content=system_prompt),
         Message(role="user", content=question),
@@ -68,7 +68,7 @@ def run_agent(
 
         # Every requested call needs its own reply, matched by the call id
         for call in response.tool_calls:
-            query, result = _run_tool(call, db)
+            query, result = _run_tool(call, db, steps)
             if result.error is None:
                 sql, data = query, result
             messages.append(
@@ -80,7 +80,7 @@ def run_agent(
                 )
             )
     else:
-        logger.warning("No answer after %d steps", max_steps)
+        logger.warning("No answer after %d steps", max_steps, extra={"steps": steps})
 
     latency_ms = round((time.perf_counter() - started) * 1000)
     logger.info(
@@ -89,6 +89,12 @@ def run_agent(
         input_tokens,
         output_tokens,
         latency_ms,
+        extra={
+            "steps": steps,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "latency_ms": latency_ms,
+        },
     )
     return AgentResult(
         answer, sql, data.columns, data.rows, steps, input_tokens, output_tokens, latency_ms
@@ -107,22 +113,38 @@ def format_result(result: QueryResult) -> str:
     return "\n".join(lines)
 
 
-def _run_tool(call: ToolCall, db: Database) -> tuple[str, QueryResult]:
+def _run_tool(call: ToolCall, db: Database, step: int) -> tuple[str, QueryResult]:
     """Run one requested call. Every problem comes back as an error the model can read."""
     query = call.arguments.get("query")
     if call.name != RUN_SQL.name or not isinstance(query, str):
-        logger.warning("Invalid tool call: %s %s", call.name, call.arguments)
+        logger.warning(
+            "Invalid tool call: %s %s",
+            call.name,
+            call.arguments,
+            extra={"step": step, "tool": call.name},
+        )
         return "", QueryResult(error=f"Call {RUN_SQL.name} with a string argument 'query'.")
 
-    logger.info("SQL: %s", query)
+    logger.info("SQL: %s", query, extra={"step": step, "sql": query})
     guard = check_sql(query, db.max_rows)
     if not guard.ok:
-        logger.warning("Guard rejected the query: %s", guard.reason)
+        logger.warning(
+            "Guard rejected the query: %s",
+            guard.reason,
+            extra={"step": step, "guard": "rejected", "reason": guard.reason},
+        )
         return query, QueryResult(error=f"Query rejected: {guard.reason}")
+    logger.info("Guard accepted the query", extra={"step": step, "guard": "accepted"})
 
     result = db.execute_readonly(guard.sql)
     if result.error is None:
-        logger.info("Query returned %d rows", result.row_count)
+        logger.info(
+            "Query returned %d rows",
+            result.row_count,
+            extra={"step": step, "row_count": result.row_count},
+        )
     else:
-        logger.warning("Query failed: %s", result.error)
+        logger.warning(
+            "Query failed: %s", result.error, extra={"step": step, "error": result.error}
+        )
     return guard.sql, result

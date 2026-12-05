@@ -1,12 +1,12 @@
 """Ask the agent one question from the terminal: make ask Q="How many matches are there?"."""
 
 import argparse
-import logging
 
 from text2sql.agent import AgentResult, run_agent
 from text2sql.config import get_settings
 from text2sql.db import Database
 from text2sql.llm.gemini import GeminiProvider
+from text2sql.logging_setup import setup_logging
 from text2sql.schema import load_system_prompt
 
 MAX_PRINTED_ROWS = 20
@@ -33,8 +33,7 @@ def main() -> None:
     if not question:
         parser.error('the question is empty, use: make ask Q="..."')
 
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    setup_logging(json_logs=False)
 
     settings = get_settings()
     db = Database(

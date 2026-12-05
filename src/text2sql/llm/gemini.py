@@ -70,6 +70,11 @@ class GeminiProvider:
             self._model,
             result.input_tokens,
             result.output_tokens,
+            extra={
+                "model": self._model,
+                "input_tokens": result.input_tokens,
+                "output_tokens": result.output_tokens,
+            },
         )
         return result
 
