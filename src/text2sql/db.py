@@ -26,8 +26,10 @@ class QueryResult:
 class Database:
     """A small pool of read-only connections."""
 
+    max_rows: int = 200
+
     def __init__(self, url: str, max_rows: int = 200, statement_timeout: int = 5) -> None:
-        self._max_rows = max_rows
+        self.max_rows = max_rows
         self._engine = create_engine(
             url,
             pool_size=POOL_SIZE,
@@ -62,10 +64,10 @@ class Database:
         )
         with options.exec_driver_sql(sql) as result:
             # One extra row tells us whether something was cut off
-            fetched = result.fetchmany(self._max_rows + 1)
+            fetched = result.fetchmany(self.max_rows + 1)
             columns = tuple(result.keys())
-        rows = tuple(tuple(row) for row in fetched[: self._max_rows])
-        return QueryResult(columns, rows, len(rows), truncated=len(fetched) > self._max_rows)
+        rows = tuple(tuple(row) for row in fetched[: self.max_rows])
+        return QueryResult(columns, rows, len(rows), truncated=len(fetched) > self.max_rows)
 
 
 def _describe(error: DBAPIError) -> str:

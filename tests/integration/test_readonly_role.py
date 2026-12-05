@@ -43,10 +43,18 @@ def test_cannot_read_raw_tables(agent: Connection, table: str) -> None:
 
 @pytest.mark.parametrize(
     "statement",
-    ["DELETE FROM v_teams", "DELETE FROM match", "CREATE TABLE intruder (id int)"],
+    [
+        "DELETE FROM v_teams",
+        "DELETE FROM match",
+        "TRUNCATE match",
+        "DROP VIEW v_matches",
+        "DROP TABLE match",
+        "CREATE TABLE intruder (id int)",
+    ],
 )
 def test_cannot_write_even_with_read_only_switched_off(agent: Connection, statement: str) -> None:
-    # The role can change this setting itself, so missing privileges must still stop the write
+    # These go straight to the database, as if the SQL guard had been bypassed.
+    # The role can also switch read-only off itself, so missing privileges must stop the write
     agent.execute(text("SET transaction_read_only = off"))
 
     with pytest.raises(DBAPIError) as error:

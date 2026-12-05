@@ -115,7 +115,7 @@ def _run_tool(call: ToolCall, db: Database) -> tuple[str, QueryResult]:
         return "", QueryResult(error=f"Call {RUN_SQL.name} with a string argument 'query'.")
 
     logger.info("SQL: %s", query)
-    guard = check_sql(query)
+    guard = check_sql(query, db.max_rows)
     if not guard.ok:
         logger.warning("Guard rejected the query: %s", guard.reason)
         return query, QueryResult(error=f"Query rejected: {guard.reason}")

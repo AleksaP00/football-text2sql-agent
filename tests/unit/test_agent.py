@@ -8,7 +8,8 @@ from text2sql.llm.base import LLMResponse, Message, ToolCall, ToolSpec
 
 pytestmark = pytest.mark.unit
 
-COUNT_SQL = "SELECT count(*) AS matches FROM v_matches"
+# Written the way the guard rebuilds it, because that is what reaches the database
+COUNT_SQL = "SELECT COUNT(*) AS matches FROM v_matches LIMIT 201"
 COUNT_RESULT = QueryResult(columns=("matches",), rows=((25979,),), row_count=1)
 
 
@@ -61,7 +62,7 @@ def test_tool_call_then_answer() -> None:
 
 
 def test_sql_error_then_corrected_query() -> None:
-    wrong = "SELECT goals FROM v_matches"
+    wrong = "SELECT goals FROM v_matches LIMIT 201"
     llm = FakeLLM(asks_for(wrong), asks_for(COUNT_SQL, "2"), says("done"))
     db = FakeDatabase(
         {wrong: QueryResult(error='column "goals" does not exist'), COUNT_SQL: COUNT_RESULT}
