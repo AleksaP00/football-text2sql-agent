@@ -49,11 +49,23 @@ def test_empty_values_fall_back_to_defaults(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 @pytest.mark.unit
-def test_missing_database_url_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ADMIN_DATABASE_URL")
+def test_missing_agent_database_url_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AGENT_DATABASE_URL")
 
     with pytest.raises(ValidationError):
         load_settings()
+
+
+@pytest.mark.unit
+def test_admin_settings_are_optional(monkeypatch: pytest.MonkeyPatch) -> None:
+    # This is how the API container starts: it gets no admin password
+    monkeypatch.delenv("ADMIN_DATABASE_URL")
+    monkeypatch.delenv("AGENT_DB_PASSWORD")
+
+    settings = load_settings()
+
+    assert settings.admin_database_url is None
+    assert settings.agent_db_password is None
 
 
 @pytest.mark.unit

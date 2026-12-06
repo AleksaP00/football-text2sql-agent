@@ -16,9 +16,12 @@ class Settings(BaseSettings):
         extra="ignore",  # .env also holds POSTGRES_* variables used only by docker compose
     )
 
-    admin_database_url: SecretStr
     agent_database_url: SecretStr
-    agent_db_password: SecretStr
+
+    # Only scripts/load_data.py needs these. The API container does not get them,
+    # so a hacked API has no admin password to find
+    admin_database_url: SecretStr | None = None
+    agent_db_password: SecretStr | None = None
 
     # Optional so that loading data works without an API key
     gemini_api_key: SecretStr | None = None

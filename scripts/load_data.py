@@ -153,7 +153,9 @@ def set_agent_password(target: Connection, password: str) -> None:
     statement = sql.SQL("ALTER ROLE {} PASSWORD {}").format(
         sql.Identifier(AGENT_ROLE), sql.Literal(password)
     )
-    with target.connection.cursor() as cursor:
+    # driver_connection is the real psycopg connection; SQLAlchemy's own cursor type
+    # accepts only plain strings, and psycopg needs the composed statement object
+    with target.connection.driver_connection.cursor() as cursor:  # pyright: ignore[reportOptionalMemberAccess]
         cursor.execute(statement)
     logger.info("Password set for %s", AGENT_ROLE)
 
@@ -164,6 +166,8 @@ def main() -> None:
         raise SystemExit(f"SQLite file not found: {SQLITE_PATH}")
 
     settings = get_settings()
+    if settings.admin_database_url is None or settings.agent_db_password is None:
+        raise SystemExit("Set ADMIN_DATABASE_URL and AGENT_DB_PASSWORD in .env to load data.")
     engine = create_engine(settings.admin_database_url.get_secret_value())
     read_only_uri = f"{SQLITE_PATH.as_uri()}?mode=ro"
     # engine.begin() is one transaction: either everything is loaded or nothing changes

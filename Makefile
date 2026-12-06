@@ -1,7 +1,14 @@
-.PHONY: up down load ask api test test-integration lint fmt
+.PHONY: up down logs load ask api test test-integration lint fmt
 
+# Builds and starts everything. Only the database is waited for: before the first
+# "make load" the api cannot be healthy yet (the agent_ro role does not exist)
 up:
-	docker compose up -d --wait
+	docker compose up -d --build
+	docker compose up -d --wait db
+
+# Follow the logs of all services; stop with Ctrl+C
+logs:
+	docker compose logs -f
 
 down:
 	docker compose down
