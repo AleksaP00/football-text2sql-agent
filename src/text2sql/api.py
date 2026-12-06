@@ -1,24 +1,29 @@
 """REST API: POST /api/v1/ask answers a question, GET /health reports if we can serve one."""
 
 import logging
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StringConstraints
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from text2sql.agent import AgentResult, run_agent
-from text2sql.config import get_settings
+from text2sql.config import get_api_settings, get_settings
 from text2sql.db import Database
 from text2sql.llm.base import LLMError, LLMProvider
 from text2sql.llm.gemini import GeminiProvider
-from text2sql.logging_setup import setup_logging
+from text2sql.logging_setup import request_id_var, setup_logging
 from text2sql.schema import load_system_prompt
 
 logger = logging.getLogger(__name__)
@@ -26,6 +31,9 @@ logger = logging.getLogger(__name__)
 MAX_QUESTION_LENGTH = 500
 DATABASE_DOWN = "The database is unavailable. Try again later."
 LLM_DOWN = "The language model is unavailable. Try again later."
+TOO_MANY_REQUESTS = "Too many requests. Wait a moment and try again."
+REQUEST_ID_HEADER = "X-Request-ID"
+MAX_REQUEST_ID_LENGTH = 64
 
 
 class AskRequest(BaseModel):
@@ -108,16 +116,51 @@ def get_system_prompt(request: Request) -> str:
     return request.app.state.system_prompt
 
 
+# Counts requests per client IP address (in memory, so it resets when the server restarts)
+limiter = Limiter(key_func=get_remote_address)
+
 app = FastAPI(title="Football text-to-SQL agent", lifespan=lifespan)
+app.state.limiter = limiter
+
+
+@app.middleware("http")
+async def add_request_id(request: Request, call_next: Any) -> Response:
+    """Give every request an id: the client's X-Request-ID, or a new one."""
+    sent = request.headers.get(REQUEST_ID_HEADER, "")
+    # A client-supplied value ends up in our logs, so it must be short and printable
+    valid = sent.isascii() and sent.isprintable() and 0 < len(sent) <= MAX_REQUEST_ID_LENGTH
+    request_id = sent if valid else uuid.uuid4().hex
+    request_id_var.set(request_id)
+    response = await call_next(request)
+    response.headers[REQUEST_ID_HEADER] = request_id
+    return response
+
+
+def _rate_limit() -> str:
+    # A function, not a string, so the value is read when a request comes in, not at import
+    return get_api_settings().rate_limit
+
+
+# Added after the request id middleware, so it is the outermost one: even error
+# responses (429, 422) then carry the CORS headers the browser needs
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_api_settings().cors_origin_list,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", REQUEST_ID_HEADER],
+    expose_headers=[REQUEST_ID_HEADER],
+)
 
 
 # Plain "def", not "async def": the agent and the database block while they wait,
 # so FastAPI must run these in a thread pool to keep serving other requests
 @app.post(
     "/api/v1/ask",
-    responses={code: {"model": ErrorResponse} for code in (422, 500, 502, 503)},
+    responses={code: {"model": ErrorResponse} for code in (422, 429, 500, 502, 503)},
 )
+@limiter.limit(_rate_limit)
 def ask(
+    request: Request,  # slowapi needs it to find the client's IP address
     body: AskRequest,
     llm: Annotated[LLMProvider, Depends(get_llm)],
     db: Annotated[Database, Depends(get_db)],
@@ -149,6 +192,12 @@ def invalid_request(request: Request, error: RequestValidationError) -> JSONResp
         f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}" for item in error.errors()
     ]
     return _error(422, "invalid_request", "; ".join(problems))
+
+
+@app.exception_handler(RateLimitExceeded)
+def rate_limited(request: Request, error: RateLimitExceeded) -> JSONResponse:
+    logger.warning("Rate limit exceeded", extra={"limit": _rate_limit()})
+    return _error(429, "rate_limited", TOO_MANY_REQUESTS)
 
 
 @app.exception_handler(HTTPException)

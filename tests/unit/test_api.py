@@ -7,14 +7,24 @@ from fakes import COUNT_RESULT, COUNT_SQL, FakeDatabase, FakeLLM, asks_for, says
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
-from text2sql.api import MAX_QUESTION_LENGTH, app, get_db, get_llm, get_system_prompt
-from text2sql.config import get_settings
+from text2sql.api import (
+    MAX_QUESTION_LENGTH,
+    REQUEST_ID_HEADER,
+    app,
+    get_db,
+    get_llm,
+    get_system_prompt,
+    limiter,
+)
+from text2sql.config import get_api_settings, get_settings
 from text2sql.db import Database, QueryResult
 from text2sql.llm.base import LLMError, LLMResponse, Message, ToolSpec
+from text2sql.logging_setup import request_id_var
 
 pytestmark = pytest.mark.unit
 
 SECRET = "password=hunter2"
+HEALTHY = QueryResult(("?column?",), ((1,),), 1)
 
 
 class BrokenLLM:
@@ -35,6 +45,7 @@ def client() -> Iterator[TestClient]:
     # Without "with" the lifespan does not run, so no settings or API key are needed
     app.dependency_overrides[get_system_prompt] = lambda: "rules"
     use(FakeLLM(), FakeDatabase({}))
+    limiter.reset()  # every test starts with an empty request counter
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
 
@@ -187,3 +198,94 @@ def test_startup_creates_the_shared_objects(monkeypatch: pytest.MonkeyPatch) -> 
             assert "v_matches" in app.state.system_prompt
     finally:
         get_settings.cache_clear()
+
+
+def test_request_id_is_generated_and_echoed(client: TestClient) -> None:
+    use(FakeLLM(), FakeDatabase({"SELECT 1": HEALTHY}))
+    first = client.get("/health").headers[REQUEST_ID_HEADER]
+    second = client.get("/health").headers[REQUEST_ID_HEADER]
+
+    assert first != second
+    assert len(first) == 32
+
+
+def test_request_id_from_the_client_is_kept(client: TestClient) -> None:
+    use(FakeLLM(), FakeDatabase({"SELECT 1": HEALTHY}))
+    response = client.get("/health", headers={REQUEST_ID_HEADER: "trace-42"})
+
+    assert response.headers[REQUEST_ID_HEADER] == "trace-42"
+
+
+@pytest.mark.parametrize("sent", ["x" * 65, "bad\tid"])
+def test_unsafe_request_id_is_replaced(client: TestClient, sent: str) -> None:
+    use(FakeLLM(), FakeDatabase({"SELECT 1": HEALTHY}))
+    response = client.get("/health", headers={REQUEST_ID_HEADER: sent})
+
+    assert response.headers[REQUEST_ID_HEADER] != sent
+
+
+def test_agent_code_sees_the_request_id(client: TestClient) -> None:
+    class SpyLLM(FakeLLM):
+        seen: str | None = None
+
+        def generate(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> LLMResponse:
+            self.seen = request_id_var.get()  # what the log filter would read
+            return super().generate(messages, tools)
+
+    spy = SpyLLM(says("ok"))
+    use(spy, FakeDatabase({}))
+
+    response = client.post(
+        "/api/v1/ask", json={"question": "hi"}, headers={REQUEST_ID_HEADER: "trace-7"}
+    )
+
+    assert response.status_code == 200
+    assert spy.seen == "trace-7"
+
+
+def test_eleventh_request_in_a_minute_is_refused(client: TestClient) -> None:
+    use(FakeLLM(*[says("ok")] * 10), FakeDatabase({}))
+
+    statuses = [ask(client).status_code for _ in range(11)]
+
+    assert statuses == [200] * 10 + [429]
+
+
+def test_refusal_uses_our_error_shape_and_still_has_a_request_id(client: TestClient) -> None:
+    use(FakeLLM(*[says("ok")] * 10), FakeDatabase({}))
+    for _ in range(10):
+        ask(client)
+
+    response = ask(client)
+
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "rate_limited"
+    assert response.headers[REQUEST_ID_HEADER]
+
+
+def test_health_has_no_limit(client: TestClient) -> None:
+    use(FakeLLM(), FakeDatabase({"SELECT 1": QueryResult(("?column?",), ((1,),), 1)}))
+
+    assert {client.get("/health").status_code for _ in range(15)} == {200}
+
+
+def test_limit_comes_from_the_settings(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RATE_LIMIT", "2/minute")
+    get_api_settings.cache_clear()
+    use(FakeLLM(*[says("ok")] * 3), FakeDatabase({}))
+    try:
+        statuses = [ask(client).status_code for _ in range(3)]
+    finally:
+        monkeypatch.undo()
+        get_api_settings.cache_clear()
+
+    assert statuses == [200, 200, 429]
+
+
+def test_cors_allows_only_the_streamlit_origin(client: TestClient) -> None:
+    use(FakeLLM(), FakeDatabase({"SELECT 1": HEALTHY}))
+    allowed = client.get("/health", headers={"Origin": "http://localhost:8501"})
+    other = client.get("/health", headers={"Origin": "http://evil.example"})
+
+    assert allowed.headers["access-control-allow-origin"] == "http://localhost:8501"
+    assert "access-control-allow-origin" not in other.headers
