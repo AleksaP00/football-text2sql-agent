@@ -10,6 +10,7 @@ from sqlalchemy.exc import DBAPIError
 # The agent_ro role has CONNECTION LIMIT 5, so the pool must never ask for more
 POOL_SIZE = 2
 MAX_OVERFLOW = 3
+CONNECT_TIMEOUT = 5  # seconds; without it an unreachable server can hang a request
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,10 @@ class Database:
             pool_size=POOL_SIZE,
             max_overflow=MAX_OVERFLOW,
             pool_pre_ping=True,  # replace connections broken by a database restart
-            connect_args={"options": f"-c statement_timeout={statement_timeout}s"},
+            connect_args={
+                "options": f"-c statement_timeout={statement_timeout}s",
+                "connect_timeout": CONNECT_TIMEOUT,
+            },
         )
 
     def execute_readonly(self, sql: str) -> QueryResult:

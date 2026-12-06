@@ -13,7 +13,14 @@ TEXT_FORMAT = "%(levelname)s %(name)s: %(message)s"
 # HTTP client libraries that log every call at INFO level
 _NOISY_LOGGERS = ("httpx", "httpx2")
 # Attributes every record has; anything else was passed through `extra=`
-_STANDARD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
+# color_message is uvicorn's copy of the message with terminal colour codes
+_STANDARD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {
+    "message",
+    "asctime",
+    "color_message",
+}
+# uvicorn installs its own handlers; we remove them so its lines use our format
+_SERVER_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
 class RequestIdFilter(logging.Filter):
@@ -51,5 +58,9 @@ def setup_logging(*, json_logs: bool, level: int = logging.INFO) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+    for name in _SERVER_LOGGERS:
+        server_logger = logging.getLogger(name)
+        server_logger.handlers = []
+        server_logger.propagate = True
     for name in _NOISY_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)

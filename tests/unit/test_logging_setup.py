@@ -80,6 +80,18 @@ def test_text_format_for_the_terminal(capsys: pytest.CaptureFixture[str]) -> Non
     assert logged_lines(capsys) == ["INFO text2sql.test: hello"]
 
 
+def test_server_logs_use_our_format(capsys: pytest.CaptureFixture[str]) -> None:
+    server = logging.getLogger("uvicorn.access")
+    server.handlers, server.propagate = [logging.NullHandler()], False
+
+    setup_logging(json_logs=True)
+    server.info("GET /health", extra={"color_message": "colored"})
+
+    event = json.loads(logged_lines(capsys)[0])
+    assert event["message"] == "GET /health"
+    assert "color_message" not in event
+
+
 def test_second_setup_does_not_duplicate_lines(capsys: pytest.CaptureFixture[str]) -> None:
     setup_logging(json_logs=True)
     setup_logging(json_logs=True)
