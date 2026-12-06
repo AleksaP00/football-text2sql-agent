@@ -1,0 +1,16 @@
+# Secrets and data must never end up in an image
+.env
+data/
+
+# Not needed to run the API
+.git/
+.venv/
+.github/
+eval/.cache/
+tests/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
