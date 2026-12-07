@@ -17,6 +17,15 @@ NO_ANSWER = "I could not find an answer within the allowed number of steps."
 
 
 @dataclass(frozen=True)
+class SqlAttempt:
+    """One query the model sent: what the guard decided and how the database reacted."""
+
+    sql: str  # the rebuilt query if the guard accepted it, otherwise the model's text
+    passed_guard: bool
+    error: str | None = None
+
+
+@dataclass(frozen=True)
 class AgentResult:
     """The answer, the last successful query with its data, and what it cost."""
 
@@ -28,6 +37,13 @@ class AgentResult:
     input_tokens: int
     output_tokens: int
     latency_ms: int
+    tool_calls: int = 0  # includes invalid and rejected calls
+    attempts: tuple[SqlAttempt, ...] = ()
+
+    @property
+    def sql_errors(self) -> int:
+        """Queries that reached the database and failed there."""
+        return sum(a.passed_guard and a.error is not None for a in self.attempts)
 
 
 def run_agent(
@@ -53,7 +69,8 @@ def run_agent(
     answer = NO_ANSWER
     sql: str | None = None
     data = QueryResult()
-    steps = input_tokens = output_tokens = 0
+    steps = input_tokens = output_tokens = tool_calls = 0
+    attempts: list[SqlAttempt] = []
 
     while steps < max_steps:
         response = llm.generate(messages, [RUN_SQL])
@@ -68,9 +85,12 @@ def run_agent(
 
         # Every requested call needs its own reply, matched by the call id
         for call in response.tool_calls:
-            query, result = _run_tool(call, db, steps)
-            if result.error is None:
-                sql, data = query, result
+            attempt, result = _run_tool(call, db, steps)
+            tool_calls += 1
+            if attempt is not None:
+                attempts.append(attempt)
+                if attempt.error is None:
+                    sql, data = attempt.sql, result
             messages.append(
                 Message(
                     role="tool",
@@ -97,7 +117,16 @@ def run_agent(
         },
     )
     return AgentResult(
-        answer, sql, data.columns, data.rows, steps, input_tokens, output_tokens, latency_ms
+        answer,
+        sql,
+        data.columns,
+        data.rows,
+        steps,
+        input_tokens,
+        output_tokens,
+        latency_ms,
+        tool_calls,
+        tuple(attempts),
     )
 
 
@@ -113,8 +142,11 @@ def format_result(result: QueryResult) -> str:
     return "\n".join(lines)
 
 
-def _run_tool(call: ToolCall, db: Database, step: int) -> tuple[str, QueryResult]:
-    """Run one requested call. Every problem comes back as an error the model can read."""
+def _run_tool(call: ToolCall, db: Database, step: int) -> tuple[SqlAttempt | None, QueryResult]:
+    """Run one requested call. Every problem comes back as an error the model can read.
+
+    The attempt is None when the call carried no query at all.
+    """
     query = call.arguments.get("query")
     if call.name != RUN_SQL.name or not isinstance(query, str):
         logger.warning(
@@ -123,7 +155,7 @@ def _run_tool(call: ToolCall, db: Database, step: int) -> tuple[str, QueryResult
             call.arguments,
             extra={"step": step, "tool": call.name},
         )
-        return "", QueryResult(error=f"Call {RUN_SQL.name} with a string argument 'query'.")
+        return None, QueryResult(error=f"Call {RUN_SQL.name} with a string argument 'query'.")
 
     logger.info("SQL: %s", query, extra={"step": step, "sql": query})
     guard = check_sql(query, db.max_rows)
@@ -133,7 +165,8 @@ def _run_tool(call: ToolCall, db: Database, step: int) -> tuple[str, QueryResult
             guard.reason,
             extra={"step": step, "guard": "rejected", "reason": guard.reason},
         )
-        return query, QueryResult(error=f"Query rejected: {guard.reason}")
+        rejected = QueryResult(error=f"Query rejected: {guard.reason}")
+        return SqlAttempt(query, passed_guard=False, error=rejected.error), rejected
     logger.info("Guard accepted the query", extra={"step": step, "guard": "accepted"})
 
     result = db.execute_readonly(guard.sql)
@@ -147,4 +180,4 @@ def _run_tool(call: ToolCall, db: Database, step: int) -> tuple[str, QueryResult
         logger.warning(
             "Query failed: %s", result.error, extra={"step": step, "error": result.error}
         )
-    return guard.sql, result
+    return SqlAttempt(guard.sql, passed_guard=True, error=result.error), result

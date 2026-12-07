@@ -3,7 +3,13 @@ import logging
 import pytest
 from fakes import COUNT_RESULT, COUNT_SQL, FakeDatabase, FakeLLM, asks_for, says
 
-from text2sql.agent import MAX_ROWS_FOR_MODEL, NO_ANSWER, format_result, run_agent
+from text2sql.agent import (
+    MAX_ROWS_FOR_MODEL,
+    NO_ANSWER,
+    SqlAttempt,
+    format_result,
+    run_agent,
+)
 from text2sql.db import QueryResult
 from text2sql.llm.base import LLMResponse, Message, ToolCall
 
@@ -38,6 +44,11 @@ def test_sql_error_then_corrected_query() -> None:
     assert db.executed == [wrong, COUNT_SQL]
     assert 'column "goals" does not exist' in llm.conversations[1][-1].content
     assert (result.sql, result.steps) == (COUNT_SQL, 3)
+    assert (result.tool_calls, result.sql_errors) == (2, 1)
+    assert result.attempts == (
+        SqlAttempt(wrong, passed_guard=True, error='column "goals" does not exist'),
+        SqlAttempt(COUNT_SQL, passed_guard=True),
+    )
 
 
 def test_answer_without_tool() -> None:
@@ -69,6 +80,9 @@ def test_guard_rejection_goes_back_to_model() -> None:
     assert db.executed == []
     assert "Only SELECT queries are allowed" in llm.conversations[1][-1].content
     assert result.sql is None
+    assert (result.tool_calls, result.sql_errors) == (1, 0)
+    [attempt] = result.attempts
+    assert (attempt.sql, attempt.passed_guard) == ("DROP TABLE v_matches", False)
 
 
 def test_logs_each_step_with_named_fields(caplog: pytest.LogCaptureFixture) -> None:
@@ -92,9 +106,10 @@ def test_unknown_tool_is_reported_to_model() -> None:
     call = ToolCall(id="1", name="delete_all", arguments={})
     llm = FakeLLM(LLMResponse(Message(role="assistant", tool_calls=(call,))), says("ok"))
 
-    run_agent("q", llm, FakeDatabase({}), "rules")
+    result = run_agent("q", llm, FakeDatabase({}), "rules")
 
     assert llm.conversations[1][-1].content.startswith("Error: Call run_sql")
+    assert (result.tool_calls, result.attempts) == (1, ())
 
 
 def test_model_sees_limited_rows_and_the_total() -> None:
