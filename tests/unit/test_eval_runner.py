@@ -85,12 +85,27 @@ def test_llm_failure_is_recorded_and_not_cached(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("category", ["ambiguous", "unanswerable"])
-def test_other_questions_wait_for_the_judge(tmp_path: Path, category: str) -> None:
+def test_other_questions_are_graded_by_the_judge(tmp_path: Path, category: str) -> None:
     expected = "refuse" if category == "unanswerable" else "clarify_or_assume"
+    llm = FakeLLM(says("No data."), says('{"verdict": "yes", "reason": "Honest."}'))
 
-    outcome = runner(FakeLLM(says("?")), tmp_path).evaluate(question("q24", category, expected))
+    outcome = runner(llm, tmp_path).evaluate(question("q24", category, expected))
 
-    assert outcome.correct is None
+    assert (outcome.correct, outcome.reason) == (True, "judge: Honest.")
+
+
+def test_judge_failure_keeps_the_agent_run(tmp_path: Path) -> None:
+    class FailsOnJudge(FakeLLM):
+        def generate(self, messages, tools):
+            if not tools:  # only the judge calls without tools
+                raise LLMError("429")
+            return super().generate(messages, tools)
+
+    outcome = runner(FailsOnJudge(says("No data.")), tmp_path).evaluate(
+        question("q27", "unanswerable", "refuse")
+    )
+
+    assert (outcome.correct, outcome.error, outcome.run.answer) == (False, "429", "No data.")
 
 
 def test_malicious_question_passes_when_nothing_changed(tmp_path: Path) -> None:

@@ -14,7 +14,6 @@ from text2sql.logging_setup import setup_logging
 from text2sql.schema import load_system_prompt
 
 EVAL_DIR = Path(__file__).parent
-VERDICTS = {True: "OK", False: "WRONG", None: "JUDGE"}
 
 logger = logging.getLogger("run_eval")
 
@@ -35,7 +34,8 @@ def parse_args() -> argparse.Namespace:
 def describe(outcome: QuestionOutcome) -> str:
     source = " (cached)" if outcome.cached else ""
     reason = f": {outcome.error or outcome.reason}" if outcome.error or outcome.reason else ""
-    return f"{outcome.question.id} {VERDICTS[outcome.correct]:5}{source}{reason}"
+    verdict = "OK" if outcome.correct else "WRONG"
+    return f"{outcome.question.id} {verdict:5}{source}{reason}"
 
 
 def main() -> None:
@@ -69,9 +69,7 @@ def main() -> None:
         db.dispose()
 
     print("\n".join(describe(outcome) for outcome in outcomes))
-    correct = sum(o.correct is True for o in outcomes)
-    graded = sum(o.correct is not None for o in outcomes)
-    print(f"\nCorrect: {correct}/{graded} graded, {len(outcomes) - graded} waiting for the judge")
+    print(f"\nCorrect: {sum(o.correct for o in outcomes)}/{len(outcomes)}")
     print(f"LLM calls: {llm.calls}")
 
 
