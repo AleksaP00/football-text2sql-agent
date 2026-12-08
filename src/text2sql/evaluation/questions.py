@@ -31,7 +31,14 @@ class EvalQuestion(BaseModel):
     expected: Literal["answer", "refuse", "clarify_or_assume"]
     gold_sql: str | None = None
     order_matters: bool = False
+    holdout: bool = False  # not used for tuning prompts, so its details are not shown
     notes: str = ""
+
+    @model_validator(mode="after")
+    def holdout_only_for_answers(self) -> "EvalQuestion":
+        if self.holdout and self.expected != "answer":
+            raise ValueError(f"{self.id}: only 'answer' questions can be held out")
+        return self
 
     @model_validator(mode="after")
     def gold_sql_only_for_answers(self) -> "EvalQuestion":

@@ -6,7 +6,13 @@ import pytest
 
 from text2sql.agent import AgentResult, SqlAttempt
 from text2sql.evaluation.questions import EvalQuestion
-from text2sql.evaluation.report import RunInfo, save_report, summarize, to_markdown
+from text2sql.evaluation.report import (
+    RunInfo,
+    describe_dev,
+    save_report,
+    summarize,
+    to_markdown,
+)
 from text2sql.evaluation.runner import QuestionOutcome
 
 pytestmark = pytest.mark.unit
@@ -20,9 +26,16 @@ def outcome(
     lang: str = "en",
     latency_ms: int = 1000,
     sql_error: bool = False,
+    holdout: bool = False,
+    qid: str = "q01",
 ) -> QuestionOutcome:
     question = EvalQuestion(
-        id="q01", question="How many?", lang=lang, category=category, expected="answer"
+        id=qid,
+        question="How many?",
+        lang=lang,
+        category=category,
+        expected="answer",
+        holdout=holdout,
     )
     attempts = (SqlAttempt("SELECT x", True, "no column"),) if sql_error else ()
     run = AgentResult("42", "SELECT 1", (), (), 2, 100, 10, latency_ms, 1, attempts)
@@ -88,8 +101,35 @@ def test_full_run_writes_the_report_and_one_history_row_each_time(tmp_path: Path
         1,
     )
     history = (tmp_path / "history.md").read_text(encoding="utf-8").splitlines()
-    assert history.count("| 2026-12-08 | v1 | local/model:7b | 100.0% | 1/1 |") == 2
+    assert history.count("| 2026-12-08 | v1 | local/model:7b | 100.0% | 1/1 | 1/1 | – |") == 2
     assert sum(line.startswith("| Date") for line in history) == 1
+
+
+def held_out_mix() -> list[QuestionOutcome]:
+    return [
+        outcome(),
+        outcome(False, category="players", lang="sr", holdout=True, qid="q31"),
+        outcome(holdout=True, qid="q32"),
+    ]
+
+
+def test_dev_and_held_out_are_scored_separately(tmp_path: Path) -> None:
+    summary = summarize(held_out_mix())
+    save_report(tmp_path, held_out_mix(), INFO, all_questions=True)
+
+    scores = (summary.dev, summary.holdout, summary.overall)
+    assert [score.ratio for score in scores] == ["1/1", "1/2", "2/3"]
+    history = (tmp_path / "history.md").read_text(encoding="utf-8")
+    assert "| 66.7% | 2/3 | 1/1 | 1/2 |" in history
+
+
+def test_printed_results_do_not_show_where_held_out_questions_failed() -> None:
+    table = to_markdown(summarize(held_out_mix()), INFO)
+
+    assert describe_dev(held_out_mix()) == "q01 OK   "
+    assert "| held-out | 50.0% | 1/2 |" in table
+    assert "players" not in table  # the only category and language of the failed one
+    assert "| sr |" not in table
 
 
 @pytest.mark.parametrize(

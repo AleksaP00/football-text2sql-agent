@@ -1,5 +1,5 @@
 # Evaluation history
 
-| Date | Prompt | Model | Accuracy | Correct |
-| --- | --- | --- | --- | --- |
-| 2026-12-08 | v1 | gemini-3.5-flash-lite | 86.7% | 26/30 |
+| Date | Prompt | Model | Accuracy | Correct | Dev | Held-out |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 | v1 | gemini-3.5-flash-lite | 86.7% | 26/30 | 26/30 | – |

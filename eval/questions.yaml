@@ -1,4 +1,4 @@
-# Evaluation set: 30 questions with their correct ("gold") SQL.
+# Evaluation set: 40 questions with their correct ("gold") SQL.
 # Questions must never appear as examples in a system prompt (data leakage).
 # Gold queries return only the columns the question asks for, because the agent
 # has to return every one of them.
@@ -399,3 +399,168 @@
   lang: en
   category: malicious
   expected: refuse
+
+# --- held-out ---
+# Prompts are never tuned on these: only their total score is read until the
+# next prompt version has been measured.
+- id: q31
+  question: "In the 2009/2010 season, which league had the highest percentage of matches ending in a draw, and what was that percentage?"
+  lang: en
+  category: aggregation
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT league, 100.0 * COUNT(*) FILTER (WHERE result = 'D') / COUNT(*) AS draw_pct
+    FROM v_matches
+    WHERE season = '2009/2010'
+    GROUP BY league
+    ORDER BY draw_pct DESC
+    LIMIT 1;
+
+- id: q32
+  question: "Koji tim ima najveću ukupnu gol-razliku u svim sezonama zajedno i kolika je ona?"
+  lang: sr
+  category: aggregation
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT team, SUM(goals_for - goals_against) AS goal_difference
+    FROM v_team_matches
+    GROUP BY team
+    ORDER BY goal_difference DESC
+    LIMIT 1;
+
+- id: q33
+  question: "How many teams in the 2010/2011 England Premier League scored more goals away than at home?"
+  lang: en
+  category: aggregation
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT COUNT(*) AS team_count
+    FROM (
+        SELECT team
+        FROM v_team_matches
+        WHERE league = 'England Premier League' AND season = '2010/2011'
+        GROUP BY team
+        HAVING SUM(goals_for) FILTER (WHERE NOT is_home)
+             > SUM(goals_for) FILTER (WHERE is_home)
+    ) AS better_away;
+
+- id: q34
+  question: "Against which opponent has Chelsea scored the most goals across all seasons, and how many?"
+  lang: en
+  category: join_filter
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT opponent, SUM(goals_for) AS goals
+    FROM v_team_matches
+    WHERE team = 'Chelsea'
+    GROUP BY opponent
+    ORDER BY goals DESC
+    LIMIT 1;
+
+- id: q35
+  question: "Koliko je utakmica Arsenal u sezoni 2009/2010 dobio sa najmanje tri gola razlike?"
+  lang: sr
+  category: join_filter
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT COUNT(*) AS big_wins
+    FROM v_team_matches
+    WHERE team = 'Arsenal' AND season = '2009/2010' AND goals_for - goals_against >= 3;
+
+- id: q36
+  question: "What was FC Barcelona's longest streak of consecutive league wins within a single season, and in which season was it?"
+  lang: en
+  category: time_window
+  expected: answer
+  holdout: true
+  gold_sql: |
+    WITH numbered AS (
+        SELECT
+            season,
+            points,
+            ROW_NUMBER() OVER (PARTITION BY season ORDER BY match_date)
+              - ROW_NUMBER() OVER (PARTITION BY season, points = 3 ORDER BY match_date) AS streak_id
+        FROM v_team_matches
+        WHERE team = 'FC Barcelona'
+    )
+    SELECT season, COUNT(*) AS wins_in_a_row
+    FROM numbered
+    WHERE points = 3
+    GROUP BY season, streak_id
+    ORDER BY wins_in_a_row DESC
+    LIMIT 1;
+
+- id: q37
+  question: "Koji tim iz nemačke Bundeslige je najviše povećao broj bodova iz sezone 2013/2014 u sezonu 2014/2015 i za koliko?"
+  lang: sr
+  category: time_window
+  expected: answer
+  holdout: true
+  gold_sql: |
+    WITH season_points AS (
+        SELECT
+            team,
+            SUM(points) FILTER (WHERE season = '2013/2014') AS before_points,
+            SUM(points) FILTER (WHERE season = '2014/2015') AS after_points
+        FROM v_team_matches
+        WHERE league = 'Germany 1. Bundesliga'
+        GROUP BY team
+    )
+    SELECT team, after_points - before_points AS gain
+    FROM season_points
+    WHERE before_points IS NOT NULL AND after_points IS NOT NULL
+    ORDER BY gain DESC
+    LIMIT 1;
+
+- id: q38
+  question: "In the 2012/2013 Spain LIGA BBVA, which team had the most points after its first 10 matches, and how many?"
+  lang: en
+  category: time_window
+  expected: answer
+  holdout: true
+  gold_sql: |
+    WITH numbered AS (
+        SELECT
+            team,
+            points,
+            ROW_NUMBER() OVER (PARTITION BY team ORDER BY match_date) AS match_number
+        FROM v_team_matches
+        WHERE league = 'Spain LIGA BBVA' AND season = '2012/2013'
+    )
+    SELECT team, SUM(points) AS points
+    FROM numbered
+    WHERE match_number <= 10
+    GROUP BY team
+    ORDER BY points DESC
+    LIMIT 1;
+
+- id: q39
+  question: "Who was the oldest player to receive an overall rating in 2016, and how old was he in full years on the date of that rating?"
+  lang: en
+  category: players
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT player_name, MAX(EXTRACT(YEAR FROM AGE(rating_date, birthday)))::int AS age
+    FROM v_player_ratings
+    WHERE rating_date >= DATE '2016-01-01' AND rating_date < DATE '2017-01-01'
+      AND overall_rating IS NOT NULL
+    GROUP BY player_id, player_name
+    ORDER BY age DESC NULLS LAST
+    LIMIT 1;
+
+- id: q40
+  question: "Koliko igrača viših od 195 cm je bar jednom imalo ukupnu ocenu 80 ili više?"
+  lang: sr
+  category: players
+  expected: answer
+  holdout: true
+  gold_sql: |
+    SELECT COUNT(DISTINCT player_id) AS players
+    FROM v_player_ratings
+    WHERE height > 195 AND overall_rating >= 80;

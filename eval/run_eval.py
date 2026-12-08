@@ -9,8 +9,15 @@ from text2sql.config import get_settings
 from text2sql.db import Database
 from text2sql.evaluation.cache import ResponseCache, ThrottledLLM
 from text2sql.evaluation.questions import load_questions
-from text2sql.evaluation.report import RunInfo, save_report, summarize, to_markdown
-from text2sql.evaluation.runner import QuestionOutcome, Runner, select_questions
+from text2sql.evaluation.report import (
+    RunInfo,
+    describe,
+    describe_dev,
+    save_report,
+    summarize,
+    to_markdown,
+)
+from text2sql.evaluation.runner import Runner, select_questions
 from text2sql.llm.gemini import GeminiProvider
 from text2sql.logging_setup import setup_logging
 from text2sql.schema import load_system_prompt
@@ -31,13 +38,6 @@ def parse_args() -> argparse.Namespace:
         "--only", action="append", default=[], metavar="ID", help="e.g. q07; may be repeated"
     )
     return parser.parse_args()
-
-
-def describe(outcome: QuestionOutcome) -> str:
-    source = " (cached)" if outcome.cached else ""
-    reason = f": {outcome.error or outcome.reason}" if outcome.error or outcome.reason else ""
-    verdict = "OK" if outcome.correct else "WRONG"
-    return f"{outcome.question.id} {verdict:5}{source}{reason}"
 
 
 def main() -> None:
@@ -72,7 +72,7 @@ def main() -> None:
     finally:
         db.dispose()
 
-    print("\n".join(describe(outcome) for outcome in outcomes))
+    print(describe_dev(outcomes))
     info = RunInfo(date.today(), args.prompt, system_prompt, model)
     path = save_report(EVAL_DIR / "results", outcomes, info, all_questions=not args.only)
     print(f"\n{to_markdown(summarize(outcomes), info)}")

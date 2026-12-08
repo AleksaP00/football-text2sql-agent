@@ -17,8 +17,8 @@ from text2sql.evaluation.runner import QuestionOutcome
 HISTORY_HEADER = """\
 # Evaluation history
 
-| Date | Prompt | Model | Accuracy | Correct |
-| --- | --- | --- | --- | --- |
+| Date | Prompt | Model | Accuracy | Correct | Dev | Held-out |
+| --- | --- | --- | --- | --- | --- | --- |
 """
 
 
@@ -34,16 +34,23 @@ class Score:
     def __str__(self) -> str:
         return f"{self.percent}% | {self.correct}/{self.total}"
 
+    @property
+    def ratio(self) -> str:
+        return f"{self.correct}/{self.total}" if self.total else "–"
+
 
 @dataclass(frozen=True)
 class Summary:
     """The numbers of one evaluation.
 
-    A question the LLM never answered counts as wrong in the scores, but has no part
-    in the other metrics.
+    Categories and languages cover only dev questions, so that they do not show
+    where the held-out ones failed. A question the LLM never answered counts as wrong
+    in the scores, but has no part in the other metrics.
     """
 
     overall: Score
+    dev: Score
+    holdout: Score
     by_category: dict[str, Score]
     by_language: dict[str, Score]
     llm_errors: int
@@ -72,10 +79,13 @@ class RunInfo:
 def summarize(outcomes: Sequence[QuestionOutcome]) -> Summary:
     runs = [o.run for o in outcomes if o.run is not None]
     latencies = [run.latency_ms for run in runs]
+    dev = [o for o in outcomes if not o.question.holdout]
     return Summary(
         overall=_score(outcomes),
-        by_category=_grouped(outcomes, lambda q: q.category),
-        by_language=_grouped(outcomes, lambda q: q.lang),
+        dev=_score(dev),
+        holdout=_score([o for o in outcomes if o.question.holdout]),
+        by_category=_grouped(dev, lambda q: q.category),
+        by_language=_grouped(dev, lambda q: q.lang),
         llm_errors=sum(o.error is not None for o in outcomes),
         sql_error_percent=round(100 * _mean([run.sql_errors > 0 for run in runs]), 1),
         mean_tool_calls=round(_mean([run.tool_calls for run in runs]), 2),
@@ -86,6 +96,19 @@ def summarize(outcomes: Sequence[QuestionOutcome]) -> Summary:
     )
 
 
+def describe(outcome: QuestionOutcome) -> str:
+    """One line about the grade of one question."""
+    source = " (cached)" if outcome.cached else ""
+    reason = f": {outcome.error or outcome.reason}" if outcome.error or outcome.reason else ""
+    verdict = "OK" if outcome.correct else "WRONG"
+    return f"{outcome.question.id} {verdict:5}{source}{reason}"
+
+
+def describe_dev(outcomes: Sequence[QuestionOutcome]) -> str:
+    """The grades that may be read: held-out questions are left out."""
+    return "\n".join(describe(o) for o in outcomes if not o.question.holdout)
+
+
 def to_markdown(summary: Summary, info: RunInfo) -> str:
     """Tables that can be pasted into the README."""
     lines = [
@@ -94,6 +117,8 @@ def to_markdown(summary: Summary, info: RunInfo) -> str:
         "| Category | Accuracy | Correct |",
         "| --- | --- | --- |",
         *(f"| {name} | {score} |" for name, score in summary.by_category.items()),
+        f"| **dev total** | {summary.dev} |",
+        *([f"| held-out | {summary.holdout} |"] if summary.holdout.total else []),
         f"| **total** | {summary.overall} |",
         "",
         "| Language | Accuracy | Correct |",
@@ -136,16 +161,17 @@ def save_report(
     }
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if comparable:
-        _add_to_history(directory / "history.md", summary.overall, info)
+        _add_to_history(directory / "history.md", summary, info)
     return path
 
 
-def _add_to_history(path: Path, score: Score, info: RunInfo) -> None:
+def _add_to_history(path: Path, summary: Summary, info: RunInfo) -> None:
     if not path.exists():
         path.write_text(HISTORY_HEADER, encoding="utf-8")
     with path.open("a", encoding="utf-8") as history:
         history.write(
-            f"| {info.day.isoformat()} | {info.prompt_version} | {info.model} | {score} |\n"
+            f"| {info.day.isoformat()} | {info.prompt_version} | {info.model} "
+            f"| {summary.overall} | {summary.dev.ratio} | {summary.holdout.ratio} |\n"
         )
 
 
