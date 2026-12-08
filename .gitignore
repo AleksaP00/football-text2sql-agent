@@ -6,6 +6,7 @@ data/raw/database.sqlite
 
 # Evaluation cache
 eval/.cache/
+eval/results/*_partial.json
 
 # Python
 .venv/

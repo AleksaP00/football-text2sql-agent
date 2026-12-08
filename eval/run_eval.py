@@ -2,12 +2,14 @@
 
 import argparse
 import logging
+from datetime import date
 from pathlib import Path
 
 from text2sql.config import get_settings
 from text2sql.db import Database
 from text2sql.evaluation.cache import ResponseCache, ThrottledLLM
 from text2sql.evaluation.questions import load_questions
+from text2sql.evaluation.report import RunInfo, save_report, summarize, to_markdown
 from text2sql.evaluation.runner import QuestionOutcome, Runner, select_questions
 from text2sql.llm.gemini import GeminiProvider
 from text2sql.logging_setup import setup_logging
@@ -51,13 +53,15 @@ def main() -> None:
         settings.max_rows,
         settings.statement_timeout,
     )
+    system_prompt = load_system_prompt(args.prompt)
+    model = settings.llm_model or ""
     try:
         llm = ThrottledLLM(GeminiProvider.from_settings(settings), settings.llm_rpm_limit)
         runner = Runner(
             llm,
             db,
-            load_system_prompt(args.prompt),
-            settings.llm_model or "",
+            system_prompt,
+            model,
             ResponseCache(EVAL_DIR / ".cache", read=not args.no_cache),
         )
         outcomes = []
@@ -69,8 +73,11 @@ def main() -> None:
         db.dispose()
 
     print("\n".join(describe(outcome) for outcome in outcomes))
-    print(f"\nCorrect: {sum(o.correct for o in outcomes)}/{len(outcomes)}")
-    print(f"LLM calls: {llm.calls}")
+    info = RunInfo(date.today(), args.prompt, system_prompt, model)
+    path = save_report(EVAL_DIR / "results", outcomes, info, all_questions=not args.only)
+    print(f"\n{to_markdown(summarize(outcomes), info)}")
+    print(f"\nLLM calls: {llm.calls}")
+    print(f"Report: {path}")
 
 
 if __name__ == "__main__":
