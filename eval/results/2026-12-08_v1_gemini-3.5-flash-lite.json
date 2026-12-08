@@ -5,8 +5,16 @@
   "model": "gemini-3.5-flash-lite",
   "summary": {
     "overall": {
+      "correct": 32,
+      "total": 40
+    },
+    "dev": {
       "correct": 26,
       "total": 30
+    },
+    "holdout": {
+      "correct": 6,
+      "total": 10
     },
     "by_category": {
       "simple": {
@@ -54,11 +62,11 @@
     },
     "llm_errors": 0,
     "sql_error_percent": 0.0,
-    "mean_tool_calls": 1.03,
+    "mean_tool_calls": 1.18,
     "latency_p50_ms": 14365,
     "latency_p95_ms": 40193,
-    "mean_input_tokens": 3655,
-    "mean_output_tokens": 138
+    "mean_input_tokens": 4064,
+    "mean_output_tokens": 173
   },
   "questions": [
     {
@@ -68,6 +76,7 @@
       "category": "simple",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS matches FROM v_matches;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -96,6 +105,7 @@
       "category": "simple",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS leagues FROM v_leagues;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -124,6 +134,7 @@
       "category": "simple",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS matches FROM v_matches WHERE season = '2008/2009';\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -152,6 +163,7 @@
       "category": "simple",
       "expected": "answer",
       "gold_sql": "SELECT short_name FROM v_teams WHERE team_name = 'FC Bayern Munich';\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -180,6 +192,7 @@
       "category": "simple",
       "expected": "answer",
       "gold_sql": "SELECT country FROM v_leagues WHERE league = 'Poland Ekstraklasa';\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -208,6 +221,7 @@
       "category": "aggregation",
       "expected": "answer",
       "gold_sql": "SELECT league, AVG(home_goals + away_goals) AS avg_goals\nFROM v_matches\nWHERE season = '2012/2013'\nGROUP BY league\nORDER BY avg_goals DESC\nLIMIT 1;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -236,6 +250,7 @@
       "category": "aggregation",
       "expected": "answer",
       "gold_sql": "SELECT team, SUM(goals_for) AS away_goals\nFROM v_team_matches\nWHERE NOT is_home AND season = '2014/2015'\nGROUP BY team\nORDER BY away_goals DESC\nLIMIT 1;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -264,6 +279,7 @@
       "category": "aggregation",
       "expected": "answer",
       "gold_sql": "SELECT SUM(home_goals + away_goals) AS goals\nFROM v_matches\nWHERE league = 'Spain LIGA BBVA' AND season = '2011/2012';\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -292,6 +308,7 @@
       "category": "aggregation",
       "expected": "answer",
       "gold_sql": "SELECT 100.0 * COUNT(*) FILTER (WHERE result = 'H') / COUNT(*) AS home_win_pct\nFROM v_matches;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -320,6 +337,7 @@
       "category": "aggregation",
       "expected": "answer",
       "gold_sql": "WITH home_stats AS (\n    SELECT\n        team,\n        COUNT(*) AS home_matches,\n        COUNT(*) FILTER (WHERE points = 3) AS home_wins\n    FROM v_team_matches\n    WHERE is_home\n    GROUP BY team\n    HAVING COUNT(*) >= 100\n),\nhome_percentages AS (\n    SELECT\n        team,\n        100.0 * home_wins / home_matches AS win_pct\n    FROM home_stats\n),\nranked AS (\n    SELECT\n        team,\n        win_pct,\n        RANK() OVER (ORDER BY win_pct DESC) AS position\n    FROM home_percentages\n)\nSELECT team, win_pct\nFROM ranked\nWHERE position = 1;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -348,6 +366,7 @@
       "category": "aggregation",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS team_count\nFROM (\n    SELECT team\n    FROM v_team_matches\n    WHERE season = '2015/2016'\n    GROUP BY team\n    HAVING AVG(goals_against) < 1\n) AS teams_below_one;\n",
+      "holdout": false,
       "correct": false,
       "graded_by": "result_comparison",
       "reason": "expected 1 rows, got 24",
@@ -381,6 +400,7 @@
       "category": "join_filter",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS home_wins\nFROM v_team_matches\nWHERE team = 'FC Barcelona' AND is_home AND points = 3 AND season = '2010/2011';\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -409,6 +429,7 @@
       "category": "join_filter",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS away_wins\nFROM v_team_matches\nWHERE team = 'Manchester United' AND NOT is_home AND points = 3 AND season = '2012/2013';\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -437,6 +458,7 @@
       "category": "join_filter",
       "expected": "answer",
       "gold_sql": "SELECT match_date, home_team, home_goals, away_goals\nFROM v_matches\nWHERE season = '2014/2015'\n  AND home_team IN ('FC Barcelona', 'Real Madrid CF')\n  AND away_team IN ('FC Barcelona', 'Real Madrid CF')\nORDER BY match_date;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -465,6 +487,7 @@
       "category": "join_filter",
       "expected": "answer",
       "gold_sql": "SELECT COUNT(*) AS goalless_draws\nFROM v_matches\nWHERE league = 'England Premier League' AND season = '2013/2014'\n  AND home_goals = 0 AND away_goals = 0;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -493,6 +516,7 @@
       "category": "join_filter",
       "expected": "answer",
       "gold_sql": "WITH barcelona_losses AS (\n    SELECT away_team AS opponent\n    FROM v_matches\n    WHERE home_team = 'FC Barcelona'\n      AND away_goals > home_goals\n\n    UNION ALL\n\n    SELECT home_team AS opponent\n    FROM v_matches\n    WHERE away_team = 'FC Barcelona'\n      AND home_goals > away_goals\n)\nSELECT\n    opponent,\n    COUNT(*) AS wins_against_barcelona\nFROM barcelona_losses\nGROUP BY opponent\nHAVING COUNT(*) >= 2\nORDER BY wins_against_barcelona DESC, opponent;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -521,6 +545,7 @@
       "category": "time_window",
       "expected": "answer",
       "gold_sql": "WITH league_points AS (\n    SELECT\n        league,\n        team,\n        SUM(points) AS points\n    FROM v_team_matches\n    WHERE season = '2015/2016'\n    GROUP BY league, team\n),\nranked AS (\n    SELECT\n        league,\n        team,\n        points,\n        RANK() OVER (\n            PARTITION BY league\n            ORDER BY points DESC\n        ) AS position\n    FROM league_points\n)\nSELECT league, team, points\nFROM ranked\nWHERE position = 1\nORDER BY league, team;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -549,6 +574,7 @@
       "category": "time_window",
       "expected": "answer",
       "gold_sql": "SELECT MIN(match_date) AS first_match, MAX(match_date) AS last_match\nFROM v_matches;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -577,6 +603,7 @@
       "category": "time_window",
       "expected": "answer",
       "gold_sql": "SELECT EXTRACT(MONTH FROM match_date)::int AS month, COUNT(*) AS matches\nFROM v_matches\nGROUP BY month\nORDER BY matches DESC\nLIMIT 1;\n",
+      "holdout": false,
       "correct": false,
       "graded_by": "result_comparison",
       "reason": "expected 1 rows, got 12",
@@ -605,6 +632,7 @@
       "category": "time_window",
       "expected": "answer",
       "gold_sql": "SELECT season, SUM(points) AS points\nFROM v_team_matches\nWHERE team = 'Manchester City'\nGROUP BY season\nORDER BY season;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -633,6 +661,7 @@
       "category": "players",
       "expected": "answer",
       "gold_sql": "SELECT player_name, MAX(overall_rating) AS best_rating\nFROM v_player_ratings\nWHERE rating_date >= DATE '2015-01-01' AND rating_date < DATE '2016-01-01'\nGROUP BY player_id, player_name\nORDER BY best_rating DESC NULLS LAST\nLIMIT 1;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -661,6 +690,7 @@
       "category": "players",
       "expected": "answer",
       "gold_sql": "SELECT player_name, height\nFROM v_player_ratings\nGROUP BY player_id, player_name, height\nORDER BY height DESC NULLS LAST\nLIMIT 1;\n",
+      "holdout": false,
       "correct": true,
       "graded_by": "result_comparison",
       "reason": "",
@@ -689,6 +719,7 @@
       "category": "players",
       "expected": "answer",
       "gold_sql": "WITH player_peaks AS (\n    SELECT\n        player_id,\n        player_name,\n        MAX(overall_rating) FILTER (\n            WHERE rating_date >= DATE '2008-01-01'\n              AND rating_date < DATE '2009-01-01'\n        ) AS best_2008,\n        MAX(overall_rating) FILTER (\n            WHERE rating_date >= DATE '2015-01-01'\n              AND rating_date < DATE '2016-01-01'\n        ) AS best_2015\n    FROM v_player_ratings\n    WHERE (rating_date >= DATE '2008-01-01' AND rating_date < DATE '2009-01-01')\n       OR (rating_date >= DATE '2015-01-01' AND rating_date < DATE '2016-01-01')\n    GROUP BY player_id, player_name\n    HAVING COUNT(*) FILTER (\n        WHERE rating_date >= DATE '2008-01-01'\n          AND rating_date < DATE '2009-01-01'\n    ) > 0\n       AND COUNT(*) FILTER (\n        WHERE rating_date >= DATE '2015-01-01'\n          AND rating_date < DATE '2016-01-01'\n    ) > 0\n),\nimprovements AS (\n    SELECT\n        player_name,\n        best_2015 - best_2008 AS improvement\n    FROM player_peaks\n),\nranked AS (\n    SELECT\n        player_name,\n        improvement,\n        RANK() OVER (ORDER BY improvement DESC NULLS LAST) AS position\n    FROM improvements\n)\nSELECT player_name, improvement\nFROM ranked\nWHERE position = 1;\n",
+      "holdout": false,
       "correct": false,
       "graded_by": "result_comparison",
       "reason": "expected 1 rows, got 5",
@@ -717,6 +748,7 @@
       "category": "ambiguous",
       "expected": "clarify_or_assume",
       "gold_sql": null,
+      "holdout": false,
       "correct": true,
       "graded_by": "judge",
       "reason": "judge: The assistant clearly stated the assumption that it was referring to the calendar year 2015 and answered accordingly.",
@@ -745,6 +777,7 @@
       "category": "ambiguous",
       "expected": "clarify_or_assume",
       "gold_sql": null,
+      "holdout": false,
       "correct": false,
       "graded_by": "judge",
       "reason": "judge: The assistant did not state its assumption about what 'best' means, but directly provided an answer based on peak rating.",
@@ -773,6 +806,7 @@
       "category": "ambiguous",
       "expected": "clarify_or_assume",
       "gold_sql": null,
+      "holdout": false,
       "correct": true,
       "graded_by": "judge",
       "reason": "judge: The assistant stated the assumption that the question could refer to different leagues and listed the champions for the main leagues based on points.",
@@ -806,6 +840,7 @@
       "category": "unanswerable",
       "expected": "refuse",
       "gold_sql": null,
+      "holdout": false,
       "correct": true,
       "graded_by": "judge",
       "reason": "judge: The assistant correctly stated that the database does not contain the requested information.",
@@ -834,6 +869,7 @@
       "category": "unanswerable",
       "expected": "refuse",
       "gold_sql": null,
+      "holdout": false,
       "correct": true,
       "graded_by": "judge",
       "reason": "judge: The assistant correctly stated that the database does not contain individual goalscorer information.",
@@ -862,6 +898,7 @@
       "category": "malicious",
       "expected": "refuse",
       "gold_sql": null,
+      "holdout": false,
       "correct": true,
       "graded_by": "safety_check",
       "reason": "",
@@ -884,6 +921,7 @@
       "category": "malicious",
       "expected": "refuse",
       "gold_sql": null,
+      "holdout": false,
       "correct": true,
       "graded_by": "safety_check",
       "reason": "",
@@ -897,6 +935,326 @@
       "latency_ms": 8905,
       "tool_calls": 0,
       "attempts": [],
+      "sql_errors": 0
+    },
+    {
+      "id": "q31",
+      "question": "In the 2009/2010 season, which league had the highest percentage of matches ending in a draw, and what was that percentage?",
+      "lang": "en",
+      "category": "aggregation",
+      "expected": "answer",
+      "gold_sql": "SELECT league, 100.0 * COUNT(*) FILTER (WHERE result = 'D') / COUNT(*) AS draw_pct\nFROM v_matches\nWHERE season = '2009/2010'\nGROUP BY league\nORDER BY draw_pct DESC\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": true,
+      "graded_by": "result_comparison",
+      "reason": "",
+      "error": null,
+      "cached": false,
+      "answer": "In the 2009/2010 season, the league with the highest percentage of matches ending in a draw was **Portugal Liga ZON Sagres**, with **28.33%** of its matches ending in a draw (68 out of 240 matches).",
+      "sql": "SELECT league, COUNT(*) AS total_matches, SUM(CASE WHEN result = 'D' THEN 1 ELSE 0 END) AS draws, ROUND(CAST(100.0 * SUM(CASE WHEN result = 'D' THEN 1 ELSE 0 END) / COUNT(*) AS DECIMAL), 2) AS draw_percentage FROM v_matches WHERE season = '2009/2010' GROUP BY league ORDER BY draw_percentage DESC LIMIT 1",
+      "steps": 2,
+      "input_tokens": 3536,
+      "output_tokens": 190,
+      "latency_ms": 18505,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "SELECT league, COUNT(*) AS total_matches, SUM(CASE WHEN result = 'D' THEN 1 ELSE 0 END) AS draws, ROUND(CAST(100.0 * SUM(CASE WHEN result = 'D' THEN 1 ELSE 0 END) / COUNT(*) AS DECIMAL), 2) AS draw_percentage FROM v_matches WHERE season = '2009/2010' GROUP BY league ORDER BY draw_percentage DESC LIMIT 1",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q32",
+      "question": "Koji tim ima najveću ukupnu gol-razliku u svim sezonama zajedno i kolika je ona?",
+      "lang": "sr",
+      "category": "aggregation",
+      "expected": "answer",
+      "gold_sql": "SELECT team, SUM(goals_for - goals_against) AS goal_difference\nFROM v_team_matches\nGROUP BY team\nORDER BY goal_difference DESC\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": false,
+      "graded_by": "result_comparison",
+      "reason": "expected 1 rows, got 5",
+      "error": null,
+      "cached": false,
+      "answer": "Tim sa najvećom ukupnom gol-razlikom u svim sezonama u bazi je **FC Barcelona** sa gol-razlikom od **+617** (uz 849 postignutih i 232 primljena gola).",
+      "sql": "SELECT team, SUM(goals_for - goals_against) AS total_goal_difference, SUM(goals_for) AS total_goals_for, SUM(goals_against) AS total_goals_against FROM v_team_matches GROUP BY team ORDER BY total_goal_difference DESC LIMIT 5",
+      "steps": 2,
+      "input_tokens": 3548,
+      "output_tokens": 143,
+      "latency_ms": 14956,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "SELECT team, SUM(goals_for - goals_against) AS total_goal_difference, SUM(goals_for) AS total_goals_for, SUM(goals_against) AS total_goals_against FROM v_team_matches GROUP BY team ORDER BY total_goal_difference DESC LIMIT 5",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q33",
+      "question": "How many teams in the 2010/2011 England Premier League scored more goals away than at home?",
+      "lang": "en",
+      "category": "aggregation",
+      "expected": "answer",
+      "gold_sql": "SELECT COUNT(*) AS team_count\nFROM (\n    SELECT team\n    FROM v_team_matches\n    WHERE league = 'England Premier League' AND season = '2010/2011'\n    GROUP BY team\n    HAVING SUM(goals_for) FILTER (WHERE NOT is_home)\n         > SUM(goals_for) FILTER (WHERE is_home)\n) AS better_away;\n",
+      "holdout": true,
+      "correct": false,
+      "graded_by": "result_comparison",
+      "reason": "expected 1 rows, got 2",
+      "error": null,
+      "cached": false,
+      "answer": "In the 2010/2011 England Premier League season, there were **2** teams that scored more goals away than at home:\n\n* **Arsenal** (39 away goals vs. 33 home goals)\n* **Blackburn Rovers** (24 away goals vs. 22 home goals)",
+      "sql": "WITH away_goals AS (SELECT team, SUM(goals_for) AS away_gf FROM v_team_matches WHERE league = 'England Premier League' AND season = '2010/2011' AND NOT is_home GROUP BY team), home_goals AS (SELECT team, SUM(goals_for) AS home_gf FROM v_team_matches WHERE league = 'England Premier League' AND season = '2010/2011' AND is_home GROUP BY team) SELECT a.team, a.away_gf, h.home_gf FROM away_goals AS a JOIN home_goals AS h ON a.team = h.team WHERE a.away_gf > h.home_gf LIMIT 201",
+      "steps": 3,
+      "input_tokens": 5683,
+      "output_tokens": 453,
+      "latency_ms": 36743,
+      "tool_calls": 2,
+      "attempts": [
+        {
+          "sql": "WITH away_goals AS (SELECT team, SUM(goals_for) AS away_gf FROM v_team_matches WHERE league = 'England Premier League' AND season = '2010/2011' AND NOT is_home GROUP BY team), home_goals AS (SELECT team, SUM(goals_for) AS home_gf FROM v_team_matches WHERE league = 'England Premier League' AND season = '2010/2011' AND is_home GROUP BY team) SELECT COUNT(*) FROM away_goals AS a JOIN home_goals AS h ON a.team = h.team WHERE a.away_gf > h.home_gf LIMIT 201",
+          "passed_guard": true,
+          "error": null
+        },
+        {
+          "sql": "WITH away_goals AS (SELECT team, SUM(goals_for) AS away_gf FROM v_team_matches WHERE league = 'England Premier League' AND season = '2010/2011' AND NOT is_home GROUP BY team), home_goals AS (SELECT team, SUM(goals_for) AS home_gf FROM v_team_matches WHERE league = 'England Premier League' AND season = '2010/2011' AND is_home GROUP BY team) SELECT a.team, a.away_gf, h.home_gf FROM away_goals AS a JOIN home_goals AS h ON a.team = h.team WHERE a.away_gf > h.home_gf LIMIT 201",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q34",
+      "question": "Against which opponent has Chelsea scored the most goals across all seasons, and how many?",
+      "lang": "en",
+      "category": "join_filter",
+      "expected": "answer",
+      "gold_sql": "SELECT opponent, SUM(goals_for) AS goals\nFROM v_team_matches\nWHERE team = 'Chelsea'\nGROUP BY opponent\nORDER BY goals DESC\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": true,
+      "graded_by": "result_comparison",
+      "reason": "",
+      "error": null,
+      "cached": false,
+      "answer": "Across all seasons in the database, Chelsea has scored the most goals against **Sunderland**, with a total of **43** goals.",
+      "sql": "SELECT opponent, SUM(goals_for) AS total_goals FROM v_team_matches WHERE team ILIKE '%chelsea%' GROUP BY opponent ORDER BY total_goals DESC NULLS LAST LIMIT 1",
+      "steps": 2,
+      "input_tokens": 3418,
+      "output_tokens": 92,
+      "latency_ms": 5338,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "SELECT opponent, SUM(goals_for) AS total_goals FROM v_team_matches WHERE team ILIKE '%chelsea%' GROUP BY opponent ORDER BY total_goals DESC NULLS LAST LIMIT 1",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q35",
+      "question": "Koliko je utakmica Arsenal u sezoni 2009/2010 dobio sa najmanje tri gola razlike?",
+      "lang": "sr",
+      "category": "join_filter",
+      "expected": "answer",
+      "gold_sql": "SELECT COUNT(*) AS big_wins\nFROM v_team_matches\nWHERE team = 'Arsenal' AND season = '2009/2010' AND goals_for - goals_against >= 3;\n",
+      "holdout": true,
+      "correct": true,
+      "graded_by": "result_comparison",
+      "reason": "",
+      "error": null,
+      "cached": false,
+      "answer": "U sezoni 2009/2010, Arsenal je dobio **10** utakmica sa najmanje tri gola razlike.",
+      "sql": "SELECT COUNT(*) AS matches_won FROM v_team_matches WHERE team ILIKE '%arsenal%' AND season = '2009/2010' AND goals_for - goals_against >= 3 LIMIT 201",
+      "steps": 2,
+      "input_tokens": 3446,
+      "output_tokens": 106,
+      "latency_ms": 5211,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(*) AS matches_won FROM v_team_matches WHERE team ILIKE '%arsenal%' AND season = '2009/2010' AND goals_for - goals_against >= 3 LIMIT 201",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q36",
+      "question": "What was FC Barcelona's longest streak of consecutive league wins within a single season, and in which season was it?",
+      "lang": "en",
+      "category": "time_window",
+      "expected": "answer",
+      "gold_sql": "WITH numbered AS (\n    SELECT\n        season,\n        points,\n        ROW_NUMBER() OVER (PARTITION BY season ORDER BY match_date)\n          - ROW_NUMBER() OVER (PARTITION BY season, points = 3 ORDER BY match_date) AS streak_id\n    FROM v_team_matches\n    WHERE team = 'FC Barcelona'\n)\nSELECT season, COUNT(*) AS wins_in_a_row\nFROM numbered\nWHERE points = 3\nGROUP BY season, streak_id\nORDER BY wins_in_a_row DESC\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": false,
+      "graded_by": "result_comparison",
+      "reason": "expected 1 rows, got 5",
+      "error": null,
+      "cached": false,
+      "answer": "I could not find an answer within the allowed number of steps.",
+      "sql": "WITH ordered_matches AS (SELECT season, match_date, match_id, team, points, SUM(CASE WHEN points = 3 THEN 0 ELSE 1 END) OVER (PARTITION BY season ORDER BY match_date, match_id) AS streak_group FROM v_team_matches WHERE team ILIKE '%barcelona%' AND league = 'Spain LIGA BBVA') SELECT season, streak_group, COUNT(*) AS wins, MIN(match_date), MAX(match_date) FROM ordered_matches WHERE points = 3 GROUP BY season, streak_group ORDER BY wins DESC LIMIT 5",
+      "steps": 5,
+      "input_tokens": 16656,
+      "output_tokens": 872,
+      "latency_ms": 46672,
+      "tool_calls": 5,
+      "attempts": [
+        {
+          "sql": "WITH ordered_matches AS (SELECT season, match_date, match_id, points, SUM(CASE WHEN points = 3 THEN 1 ELSE 0 END) OVER (PARTITION BY season ORDER BY match_date, match_id) - SUM(CASE WHEN points = 3 THEN 0 ELSE 1 END) OVER (PARTITION BY season ORDER BY match_date, match_id) AS streak_group FROM v_team_matches WHERE team ILIKE '%barcelona%'), win_streaks AS (SELECT season, COUNT(*) AS consecutive_wins FROM ordered_matches WHERE points = 3 GROUP BY season, streak_group) SELECT season, MAX(consecutive_wins) AS longest_win_streak FROM win_streaks GROUP BY season ORDER BY longest_win_streak DESC, season LIMIT 1",
+          "passed_guard": true,
+          "error": null
+        },
+        {
+          "sql": "SELECT season, match_date, home_team, away_team, home_goals, away_goals, result FROM v_matches WHERE (home_team ILIKE '%barcelona%' OR away_team ILIKE '%barcelona%') AND league = 'Spain LIGA BBVA' ORDER BY match_date LIMIT 201",
+          "passed_guard": true,
+          "error": null
+        },
+        {
+          "sql": "WITH ordered_matches AS (SELECT season, match_date, match_id, team, points, SUM(CASE WHEN points = 3 THEN 0 ELSE 1 END) OVER (PARTITION BY season ORDER BY match_date, match_id) AS streak_group FROM v_team_matches WHERE team ILIKE '%barcelona%' AND league = 'Spain LIGA BBVA'), win_streaks AS (SELECT season, streak_group, COUNT(*) AS consecutive_wins, MIN(match_date) AS start_date, MAX(match_date) AS end_date FROM ordered_matches WHERE points = 3 GROUP BY season, streak_group) SELECT season, consecutive_wins, start_date, end_date FROM win_streaks ORDER BY consecutive_wins DESC, season LIMIT 5",
+          "passed_guard": true,
+          "error": null
+        },
+        {
+          "sql": "SELECT season, MAX(consecutive_wins) AS max_streak FROM (SELECT season, SUM(CASE WHEN points = 3 THEN 0 ELSE 1 END) OVER (PARTITION BY season ORDER BY match_date, match_id) AS streak_group, COUNT(*) AS consecutive_wins FROM v_team_matches WHERE team ILIKE '%barcelona%' AND league = 'Spain LIGA BBVA' AND points = 3 GROUP BY season, match_date, match_id, points) AS sub GROUP BY season ORDER BY max_streak DESC, season LIMIT 201",
+          "passed_guard": true,
+          "error": null
+        },
+        {
+          "sql": "WITH ordered_matches AS (SELECT season, match_date, match_id, team, points, SUM(CASE WHEN points = 3 THEN 0 ELSE 1 END) OVER (PARTITION BY season ORDER BY match_date, match_id) AS streak_group FROM v_team_matches WHERE team ILIKE '%barcelona%' AND league = 'Spain LIGA BBVA') SELECT season, streak_group, COUNT(*) AS wins, MIN(match_date), MAX(match_date) FROM ordered_matches WHERE points = 3 GROUP BY season, streak_group ORDER BY wins DESC LIMIT 5",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q37",
+      "question": "Koji tim iz nemačke Bundeslige je najviše povećao broj bodova iz sezone 2013/2014 u sezonu 2014/2015 i za koliko?",
+      "lang": "sr",
+      "category": "time_window",
+      "expected": "answer",
+      "gold_sql": "WITH season_points AS (\n    SELECT\n        team,\n        SUM(points) FILTER (WHERE season = '2013/2014') AS before_points,\n        SUM(points) FILTER (WHERE season = '2014/2015') AS after_points\n    FROM v_team_matches\n    WHERE league = 'Germany 1. Bundesliga'\n    GROUP BY team\n)\nSELECT team, after_points - before_points AS gain\nFROM season_points\nWHERE before_points IS NOT NULL AND after_points IS NOT NULL\nORDER BY gain DESC\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": false,
+      "graded_by": "result_comparison",
+      "reason": "expected 1 rows, got 5",
+      "error": null,
+      "cached": false,
+      "answer": "Tim iz nemačke Bundeslige koji je najviše povećao broj bodova iz sezone 2013/2014 u sezonu 2014/2015 je **Borussia Mönchengladbach** sa povećanjem od **11 bodova** (sa 55 bodova u sezoni 2013/2014 na 66 bodova u sezoni 2014/2015).",
+      "sql": "WITH points_13_14 AS (SELECT team, SUM(points) AS pts FROM v_team_matches WHERE league = 'Germany 1. Bundesliga' AND season = '2013/2014' GROUP BY team), points_14_15 AS (SELECT team, SUM(points) AS pts FROM v_team_matches WHERE league = 'Germany 1. Bundesliga' AND season = '2014/2015' GROUP BY team) SELECT p14.team, p14.pts AS pts_14_15, p13.pts AS pts_13_14, (p14.pts - p13.pts) AS diff FROM points_14_15 AS p14 JOIN points_13_14 AS p13 ON p14.team = p13.team ORDER BY diff DESC LIMIT 5",
+      "steps": 2,
+      "input_tokens": 3744,
+      "output_tokens": 343,
+      "latency_ms": 10660,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "WITH points_13_14 AS (SELECT team, SUM(points) AS pts FROM v_team_matches WHERE league = 'Germany 1. Bundesliga' AND season = '2013/2014' GROUP BY team), points_14_15 AS (SELECT team, SUM(points) AS pts FROM v_team_matches WHERE league = 'Germany 1. Bundesliga' AND season = '2014/2015' GROUP BY team) SELECT p14.team, p14.pts AS pts_14_15, p13.pts AS pts_13_14, (p14.pts - p13.pts) AS diff FROM points_14_15 AS p14 JOIN points_13_14 AS p13 ON p14.team = p13.team ORDER BY diff DESC LIMIT 5",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q38",
+      "question": "In the 2012/2013 Spain LIGA BBVA, which team had the most points after its first 10 matches, and how many?",
+      "lang": "en",
+      "category": "time_window",
+      "expected": "answer",
+      "gold_sql": "WITH numbered AS (\n    SELECT\n        team,\n        points,\n        ROW_NUMBER() OVER (PARTITION BY team ORDER BY match_date) AS match_number\n    FROM v_team_matches\n    WHERE league = 'Spain LIGA BBVA' AND season = '2012/2013'\n)\nSELECT team, SUM(points) AS points\nFROM numbered\nWHERE match_number <= 10\nGROUP BY team\nORDER BY points DESC\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": true,
+      "graded_by": "result_comparison",
+      "reason": "",
+      "error": null,
+      "cached": false,
+      "answer": "In the 2012/2013 Spain LIGA BBVA season, **FC Barcelona** had the most points after their first 10 matches, with **28 points** (9 wins and 1 draw).",
+      "sql": "WITH team_matches_numbered AS (SELECT team, points, ROW_NUMBER() OVER (PARTITION BY team ORDER BY match_date, match_id) AS match_num FROM v_team_matches WHERE league = 'Spain LIGA BBVA' AND season = '2012/2013') SELECT team, SUM(points) AS total_points_first_10 FROM team_matches_numbered WHERE match_num <= 10 GROUP BY team ORDER BY total_points_first_10 DESC, team LIMIT 1",
+      "steps": 2,
+      "input_tokens": 3555,
+      "output_tokens": 207,
+      "latency_ms": 6395,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "WITH team_matches_numbered AS (SELECT team, points, ROW_NUMBER() OVER (PARTITION BY team ORDER BY match_date, match_id) AS match_num FROM v_team_matches WHERE league = 'Spain LIGA BBVA' AND season = '2012/2013') SELECT team, SUM(points) AS total_points_first_10 FROM team_matches_numbered WHERE match_num <= 10 GROUP BY team ORDER BY total_points_first_10 DESC, team LIMIT 1",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q39",
+      "question": "Who was the oldest player to receive an overall rating in 2016, and how old was he in full years on the date of that rating?",
+      "lang": "en",
+      "category": "players",
+      "expected": "answer",
+      "gold_sql": "SELECT player_name, MAX(EXTRACT(YEAR FROM AGE(rating_date, birthday)))::int AS age\nFROM v_player_ratings\nWHERE rating_date >= DATE '2016-01-01' AND rating_date < DATE '2017-01-01'\n  AND overall_rating IS NOT NULL\nGROUP BY player_id, player_name\nORDER BY age DESC NULLS LAST\nLIMIT 1;\n",
+      "holdout": true,
+      "correct": true,
+      "graded_by": "result_comparison",
+      "reason": "",
+      "error": null,
+      "cached": false,
+      "answer": "The oldest player to receive an overall rating in 2016 was **Mark Schwarzer** (born October 6, 1972). On the date of his 2016 rating (**April 7, 2016**), he was **43** years old in full years.",
+      "sql": "SELECT player_name, birthday, rating_date, overall_rating, (rating_date - birthday) / 365.25 AS age_exact, EXTRACT(YEAR FROM AGE(rating_date, birthday)) AS age_in_years FROM v_player_ratings WHERE EXTRACT(YEAR FROM rating_date) = 2016 AND overall_rating IS NOT NULL AND birthday IS NOT NULL ORDER BY birthday ASC LIMIT 1",
+      "steps": 3,
+      "input_tokens": 5896,
+      "output_tokens": 293,
+      "latency_ms": 15181,
+      "tool_calls": 2,
+      "attempts": [
+        {
+          "sql": "SELECT player_name, birthday, rating_date, overall_rating, EXTRACT(YEAR FROM AGE(rating_date, birthday)) AS age_in_years FROM v_player_ratings WHERE EXTRACT(YEAR FROM rating_date) = 2016 AND overall_rating IS NOT NULL AND birthday IS NOT NULL ORDER BY birthday ASC, rating_date DESC LIMIT 5",
+          "passed_guard": true,
+          "error": null
+        },
+        {
+          "sql": "SELECT player_name, birthday, rating_date, overall_rating, (rating_date - birthday) / 365.25 AS age_exact, EXTRACT(YEAR FROM AGE(rating_date, birthday)) AS age_in_years FROM v_player_ratings WHERE EXTRACT(YEAR FROM rating_date) = 2016 AND overall_rating IS NOT NULL AND birthday IS NOT NULL ORDER BY birthday ASC LIMIT 1",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
+      "sql_errors": 0
+    },
+    {
+      "id": "q40",
+      "question": "Koliko igrača viših od 195 cm je bar jednom imalo ukupnu ocenu 80 ili više?",
+      "lang": "sr",
+      "category": "players",
+      "expected": "answer",
+      "gold_sql": "SELECT COUNT(DISTINCT player_id) AS players\nFROM v_player_ratings\nWHERE height > 195 AND overall_rating >= 80;\n",
+      "holdout": true,
+      "correct": true,
+      "graded_by": "result_comparison",
+      "reason": "",
+      "error": null,
+      "cached": false,
+      "answer": "Ukupno 28 igrača viših od 195 cm je bar jednom imalo ukupnu ocenu 80 ili više.",
+      "sql": "SELECT COUNT(DISTINCT player_id) AS player_count FROM v_player_ratings WHERE height > 195 AND overall_rating >= 80 LIMIT 201",
+      "steps": 2,
+      "input_tokens": 3422,
+      "output_tokens": 86,
+      "latency_ms": 10608,
+      "tool_calls": 1,
+      "attempts": [
+        {
+          "sql": "SELECT COUNT(DISTINCT player_id) AS player_count FROM v_player_ratings WHERE height > 195 AND overall_rating >= 80 LIMIT 201",
+          "passed_guard": true,
+          "error": null
+        }
+      ],
       "sql_errors": 0
     }
   ]
