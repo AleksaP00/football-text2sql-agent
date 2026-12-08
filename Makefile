@@ -1,4 +1,4 @@
-.PHONY: up down logs load ask api test test-integration lint fmt
+.PHONY: up down logs load ask api eval test test-integration lint fmt
 
 # Builds and starts everything. Only the database is waited for: before the first
 # "make load" the api cannot be healthy yet (the agent_ro role does not exist)
@@ -19,6 +19,11 @@ load:
 # make ask Q="How many matches are there?"
 ask:
 	uv run python scripts/ask.py "$(Q)"
+
+# make eval PROMPT=v1 MODEL=... ARGS="--only q07"
+PROMPT ?= v1
+eval:
+	uv run python eval/run_eval.py --prompt $(PROMPT) $(if $(MODEL),--model $(MODEL)) $(ARGS)
 
 # Local server that restarts when the code changes; open http://localhost:8000/docs
 api:
