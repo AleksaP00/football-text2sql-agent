@@ -19,9 +19,12 @@ FROM python:3.12-slim
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
+# The demo page and its settings. The same image runs the API and the UI, with a different command
+COPY ui ./ui
+COPY .streamlit ./.streamlit
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
-EXPOSE 8000
+EXPOSE 8000 8501
 
 # slim has no curl, so the check uses Python; it fails (and so marks the container unhealthy)
 # when /health does not answer with 200 (urlopen raises an error on 503)

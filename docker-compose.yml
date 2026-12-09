@@ -40,5 +40,35 @@ services:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
 
+  ui:
+    build: .  # same image as the api, only the command differs
+    command:
+      - streamlit
+      - run
+      - ui/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+    depends_on:
+      api:
+        # Not service_healthy: before the first "make load" the api cannot be healthy,
+        # and the page shows a clear message when the api is down
+        condition: service_started
+    environment:
+      # Only the address of the api: this container gets no keys and no passwords.
+      # Streamlit calls the api from the server (container to container), so CORS plays no part.
+      API_URL: http://api:8000
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    healthcheck:
+      # Replaces the image's HEALTHCHECK, which checks the api on port 8000
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    ports:
+      - "127.0.0.1:8501:8501"
+    restart: unless-stopped
+
 volumes:
   pgdata:
