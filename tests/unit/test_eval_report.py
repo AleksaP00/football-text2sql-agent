@@ -87,6 +87,13 @@ def test_markdown_has_the_total_row() -> None:
     assert "| **total** | 100.0% | 1/1 |" in text
 
 
+def test_markdown_has_no_dev_row_when_only_held_out_questions_ran() -> None:
+    text = to_markdown(summarize([outcome(holdout=True, qid="q31")]), INFO)
+
+    assert "dev total" not in text
+    assert "| held-out | 100.0% | 1/1 |" in text
+
+
 def test_full_run_writes_the_report_and_one_history_row_each_time(tmp_path: Path) -> None:
     save_report(tmp_path, [outcome(sql_error=True)], INFO, all_questions=True)
     path = save_report(tmp_path, [outcome(sql_error=True)], INFO, all_questions=True)

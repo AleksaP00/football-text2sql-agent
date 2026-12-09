@@ -117,7 +117,7 @@ def to_markdown(summary: Summary, info: RunInfo) -> str:
         "| Category | Accuracy | Correct |",
         "| --- | --- | --- |",
         *(f"| {name} | {score} |" for name, score in summary.by_category.items()),
-        f"| **dev total** | {summary.dev} |",
+        *([f"| **dev total** | {summary.dev} |"] if summary.dev.total else []),
         *([f"| held-out | {summary.holdout} |"] if summary.holdout.total else []),
         f"| **total** | {summary.overall} |",
         "",
