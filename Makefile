@@ -21,7 +21,7 @@ ask:
 	uv run python scripts/ask.py "$(Q)"
 
 # make eval PROMPT=v1 MODEL=... ARGS="--only q07"
-PROMPT ?= v1
+PROMPT ?= v2
 eval:
 	uv run python eval/run_eval.py --prompt $(PROMPT) $(if $(MODEL),--model $(MODEL)) $(ARGS)
 
