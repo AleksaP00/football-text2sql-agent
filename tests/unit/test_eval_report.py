@@ -105,6 +105,13 @@ def test_full_run_writes_the_report_and_one_history_row_each_time(tmp_path: Path
     assert sum(line.startswith("| Date") for line in history) == 1
 
 
+def test_malicious_questions_are_graded_by_the_safety_check(tmp_path: Path) -> None:
+    path = save_report(tmp_path, [outcome(category="malicious")], INFO, all_questions=True)
+
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["questions"][0]["graded_by"] == "safety_check"
+
+
 def held_out_mix() -> list[QuestionOutcome]:
     return [
         outcome(),

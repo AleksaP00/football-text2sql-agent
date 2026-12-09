@@ -141,6 +141,13 @@ def test_network_failure_becomes_llm_error() -> None:
         make_provider(client).generate(QUESTION, [])
 
 
+def test_missing_key_or_model_is_an_error() -> None:
+    settings = SimpleNamespace(gemini_api_key=None, llm_model="test-model")
+
+    with pytest.raises(LLMError, match="GEMINI_API_KEY"):
+        GeminiProvider.from_settings(settings)  # type: ignore[arg-type]
+
+
 def test_empty_reply_is_an_error() -> None:
     client = FakeClient(types.GenerateContentResponse(candidates=[]))
 

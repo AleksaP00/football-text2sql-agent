@@ -1,4 +1,4 @@
-.PHONY: up down logs load ask api ui eval test test-integration lint fmt
+.PHONY: up down logs load ask api ui eval test cov test-integration lint fmt
 
 # Builds and starts everything. Only the database is waited for: before the first
 # "make load" the api cannot be healthy yet (the agent_ro role does not exist)
@@ -35,6 +35,10 @@ ui:
 
 test:
 	uv run pytest -m unit
+
+# Unit tests plus a coverage table; fails below 80% (the same command runs in CI)
+cov:
+	uv run pytest -m unit --cov
 
 # Needs a running and loaded database
 test-integration:

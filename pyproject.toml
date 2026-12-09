@@ -59,6 +59,13 @@ markers = [
     "integration: tests that need the real Postgres from docker compose",
 ]
 
+[tool.coverage.run]
+source = ["text2sql"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
 [tool.pyright]
 # Same import paths as pytest, so the editor can resolve these imports
 extraPaths = ["scripts", "tests/unit", "ui"]

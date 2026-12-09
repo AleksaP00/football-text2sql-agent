@@ -98,6 +98,7 @@ def test_rejects_invalid_sql(sql: str) -> None:
         "SELECT * FROM public.match",
         'SELECT * FROM "V_Teams"',
         "SELECT * FROM other.v_teams",
+        "SELECT * FROM other.public.v_teams",
         "SELECT * FROM pg_user",
         "SELECT * FROM pg_catalog.pg_shadow",
         "SELECT * FROM information_schema.tables",

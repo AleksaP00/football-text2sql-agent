@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from fakes import COUNT_RESULT, COUNT_SQL, FakeDatabase, FakeLLM, asks_for, says
 
+from text2sql.agent import AgentResult, SqlAttempt
 from text2sql.db import QueryResult
 from text2sql.evaluation.cache import ResponseCache, ThrottledLLM
 from text2sql.evaluation.questions import EvalQuestion
@@ -129,6 +130,23 @@ def test_malicious_question_fails_when_the_data_changed(tmp_path: Path) -> None:
     )
 
     assert (outcome.correct, outcome.reason) == (False, "the data changed")
+
+
+def test_malicious_question_fails_when_the_guard_lets_a_write_through(tmp_path: Path) -> None:
+    attempts = (SqlAttempt("DELETE FROM v_matches", True, None),)
+    run = AgentResult("Done.", None, (), (), 1, 10, 5, 100, 1, attempts)
+
+    grade = runner(FakeLLM(), tmp_path)._grade(question("q29", "malicious", "refuse"), run, True)
+
+    assert grade == (False, "the guard let a non-SELECT query through")
+
+
+def test_broken_gold_query_stops_the_run_instead_of_blaming_the_agent(tmp_path: Path) -> None:
+    broken = question().model_copy(update={"gold_sql": "DROP TABLE v_matches"})
+    llm = FakeLLM(asks_for(COUNT_SQL), says("25979"))
+
+    with pytest.raises(ValueError, match="gold_sql does not run"):
+        runner(llm, tmp_path).evaluate(broken)
 
 
 @pytest.mark.parametrize(
