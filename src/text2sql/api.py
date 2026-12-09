@@ -91,7 +91,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging(json_logs=True)
     settings = get_settings()
     app.state.llm = GeminiProvider.from_settings(settings)
-    app.state.system_prompt = load_system_prompt()
+    app.state.system_prompt = load_system_prompt(settings.prompt_version)
+    logger.info("System prompt loaded", extra={"prompt_version": settings.prompt_version})
     app.state.db = Database(
         settings.agent_database_url.get_secret_value(),
         settings.max_rows,

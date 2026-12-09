@@ -7,11 +7,16 @@ import pytest
 
 from text2sql.config import get_settings
 from text2sql.db import Database
-from text2sql.schema import VIEWS, load_system_prompt
+from text2sql.schema import PROMPTS_DIR, VIEWS, load_system_prompt
 
 pytestmark = pytest.mark.integration
 
-EXAMPLE_QUERIES = re.findall(r"```sql\n(.*?)```", load_system_prompt("v1"), re.DOTALL)
+VERSIONS = sorted(path.stem.removeprefix("system_") for path in PROMPTS_DIR.glob("system_*.md"))
+EXAMPLES = {
+    version: re.findall(r"```sql\n(.*?)```", load_system_prompt(version), re.DOTALL)
+    for version in VERSIONS
+}
+EXAMPLE_QUERIES = sorted({query for queries in EXAMPLES.values() for query in queries})
 
 
 @pytest.fixture(scope="module")
@@ -29,8 +34,9 @@ def test_view_columns_match(db: Database, view: str) -> None:
     assert result.columns == VIEWS[view]
 
 
-def test_prompt_has_three_examples() -> None:
-    assert len(EXAMPLE_QUERIES) == 3
+@pytest.mark.parametrize("version", VERSIONS)
+def test_prompt_has_three_examples(version: str) -> None:
+    assert len(EXAMPLES[version]) == 3
 
 
 @pytest.mark.parametrize("query", EXAMPLE_QUERIES)

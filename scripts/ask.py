@@ -43,7 +43,8 @@ def main() -> None:
     )
     try:
         llm = GeminiProvider.from_settings(settings)
-        print(format_answer(run_agent(question, llm, db, load_system_prompt())))
+        system_prompt = load_system_prompt(settings.prompt_version)
+        print(format_answer(run_agent(question, llm, db, system_prompt)))
     finally:
         db.dispose()
 

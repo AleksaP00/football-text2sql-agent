@@ -8,7 +8,14 @@ REQUIRED = {
     "AGENT_DATABASE_URL": "postgresql+psycopg://agent_ro:agent-pw@localhost:5432/football",
     "AGENT_DB_PASSWORD": "agent-pw",
 }
-OPTIONAL = ["GEMINI_API_KEY", "LLM_MODEL", "LLM_RPM_LIMIT", "MAX_ROWS", "STATEMENT_TIMEOUT"]
+OPTIONAL = [
+    "GEMINI_API_KEY",
+    "LLM_MODEL",
+    "LLM_RPM_LIMIT",
+    "PROMPT_VERSION",
+    "MAX_ROWS",
+    "STATEMENT_TIMEOUT",
+]
 
 
 @pytest.fixture(autouse=True)
@@ -82,3 +89,22 @@ def test_secrets_are_hidden_when_printed() -> None:
 
     assert "agent-pw" not in text
     assert "admin-pw" not in text
+
+
+@pytest.mark.unit
+def test_prompt_version_defaults_to_v2_and_can_be_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert load_settings().prompt_version == "v2"
+
+    monkeypatch.setenv("PROMPT_VERSION", "v1")
+
+    assert load_settings().prompt_version == "v1"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("value", ["2", "latest", "../v1"])
+def test_malformed_prompt_version_is_an_error(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    # The value becomes part of a file name
+    monkeypatch.setenv("PROMPT_VERSION", value)
+
+    with pytest.raises(ValidationError):
+        load_settings()

@@ -50,6 +50,6 @@ VIEWS: dict[str, tuple[str, ...]] = {
 }
 
 
-def load_system_prompt(version: str = "v1") -> str:
+def load_system_prompt(version: str) -> str:
     """Read prompts/system_<version>.md."""
     return (PROMPTS_DIR / f"system_{version}.md").read_text(encoding="utf-8")

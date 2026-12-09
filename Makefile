@@ -1,4 +1,4 @@
-.PHONY: up down logs load ask api eval test test-integration lint fmt
+.PHONY: up down logs load ask api ui eval test test-integration lint fmt
 
 # Builds and starts everything. Only the database is waited for: before the first
 # "make load" the api cannot be healthy yet (the agent_ro role does not exist)
@@ -28,6 +28,10 @@ eval:
 # Local server that restarts when the code changes; open http://localhost:8000/docs
 api:
 	uv run uvicorn text2sql.api:app --reload
+
+# Demo page on http://localhost:8501; needs the API running
+ui:
+	uv run streamlit run ui/app.py --browser.gatherUsageStats=false --server.showEmailPrompt=false --server.address=localhost
 
 test:
 	uv run pytest -m unit

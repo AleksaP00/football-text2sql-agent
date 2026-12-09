@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import PositiveInt, SecretStr
+from pydantic import Field, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     llm_model: str | None = None
     llm_rpm_limit: PositiveInt = 10
+    # Which prompts/system_<version>.md the API and "make ask" use
+    prompt_version: str = Field("v2", pattern=r"^v\d+$")
 
     max_rows: PositiveInt = 200
     statement_timeout: PositiveInt = 5  # seconds

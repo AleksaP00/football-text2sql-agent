@@ -1,0 +1,4 @@
+[client]
+# Hides the developer options (Deploy, Rerun, Clear cache) but keeps the viewer menu
+# (theme, print, record screen)
+toolbarMode = "viewer"
