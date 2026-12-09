@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The workflow only needs to read the code
+permissions:
+  contents: read
+
+# A new push cancels the older run of the same branch
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.13" # the same uv as in the Dockerfile
+
+      # Python comes from .python-version; --locked fails if uv.lock is out of date
+      - run: uv sync --locked
+
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+      # Unit tests need no database and no API key; fails below 80% coverage
+      - run: uv run pytest -m unit --cov
