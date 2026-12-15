@@ -1,6 +1,6 @@
 [project]
 name = "text2sql"
-version = "0.1.0"
+version = "1.0.0"
 description = "Text-to-SQL agent for European football data: an LLM writes and runs SQL through a guarded, read-only tool."
 readme = "README.md"
 authors = [

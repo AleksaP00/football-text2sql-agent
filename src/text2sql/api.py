@@ -5,6 +5,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from importlib.metadata import version
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request, Response
@@ -120,7 +121,11 @@ def get_system_prompt(request: Request) -> str:
 # Counts requests per client IP address (in memory, so it resets when the server restarts)
 limiter = Limiter(key_func=get_remote_address)
 
-app = FastAPI(title="Football text-to-SQL agent", lifespan=lifespan)
+app = FastAPI(
+    title="Football text-to-SQL agent",
+    version=version("text2sql"),
+    lifespan=lifespan,
+)
 app.state.limiter = limiter
 
 

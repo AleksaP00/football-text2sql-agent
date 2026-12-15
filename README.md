@@ -255,3 +255,7 @@ Other commands:
 ├── Dockerfile              # multi-stage build, non-root user, healthcheck
 └── Makefile
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE). The match and player data come from the Kaggle "European Soccer Database" and are not part of this repository; they are covered by their own license.
