@@ -183,6 +183,7 @@ as `data/raw/database.sqlite`.
 ```bash
 git clone https://github.com/AleksaP00/football-text2sql-agent.git
 cd football-text2sql-agent
+mkdir -p data/raw      # then put database.sqlite from Kaggle in this folder
 cp .env.example .env   # then fill it in, see below
 make up                # build and start db, api and ui
 make load              # copy SQLite into Postgres, create the views and the read-only role
